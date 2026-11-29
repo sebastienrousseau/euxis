@@ -46,6 +46,12 @@ as_user cmake -S . -B "$build_dir" -G Ninja \
   -DEUXIS_PORTABLE_ARCH=ON \
   -DEUXIS_STATIC_BINARY=ON
 
+# The libraries linked into the static binary, with their exact Alpine
+# versions, for the release SBOM (scripts/release/build_sbom.py).
+apk info -v musl-dev libstdc++-dev openssl-libs-static zlib-static \
+  sqlite-static libsodium-static | sort |
+  as_user tee "$build_dir/system-packages.txt" >/dev/null
+
 # Default 2 jobs: Release+LTO translation units peak at ~3 GB each,
 # which is the limit on the 16 GB arm64 runner.
 jobs=${EUXIS_BUILD_JOBS:-2}

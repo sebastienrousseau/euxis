@@ -21,11 +21,14 @@ on:
       - 'scripts/release/check-portable-linux.sh'
       - 'scripts/release/split-debug.sh'
       - 'scripts/release/Dockerfile.scratch'
+      - 'scripts/release/package-linux.sh'
+      - 'scripts/release/build_sbom.py'
+      - 'scripts/release/render_formula.py'
 
+# Read-only by default; each job that signs, attests or publishes asks
+# for exactly what it needs.
 permissions:
-  contents: write       # Upload release assets
-  id-token: write       # Sigstore keyless OIDC
-  attestations: write   # GitHub-native attestation (in-toto Statement)
+  contents: read
 
 env:
   # Pull requests have no tag (ref_name is "<n>/merge"), so they package
@@ -60,9 +63,14 @@ jobs:
             os: macos-15
             cmake_args: -DEUXIS_NATIVE_ARCH=OFF -DEUXIS_PORTABLE_ARCH=ON -DEUXIS_STATIC_DEPS=ON
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write       # Sigstore keyless OIDC
+      attestations: write   # build provenance for the archives
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Build static binary (Linux, Alpine musl)
@@ -83,6 +91,10 @@ jobs:
           # path (it's only exercised by the streaming test code).
           brew install libsodium sqlite pkg-config openssl@4
           echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@4)" >> "$GITHUB_ENV"
+          # EUXIS_STATIC_DEPS links these two in; the release SBOM lists
+          # their exact versions (scripts/release/build_sbom.py).
+          mkdir -p cmake-build
+          brew list --versions libsodium openssl@4 | sort > cmake-build/system-packages.txt
 
       - name: Configure (Release + LTO, macOS)
         if: runner.os == 'macOS'
@@ -180,133 +192,187 @@ jobs:
 
       - name: Package
         id: package
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           mkdir -p dist
-          BIN="euxis-${EUXIS_VERSION}-${{ matrix.target }}"
+          BIN="euxis-${EUXIS_VERSION}-${TARGET}"
           cp cmake-build/apps/cli/euxis-cli "dist/${BIN}"
           (cd dist && tar -czf "${BIN}.tar.gz" "${BIN}")
           rm "dist/${BIN}"
-          if [ "$RUNNER_OS" = macOS ]; then DBG="${BIN}.dSYM"; else DBG="${BIN}.debug"; fi
+          if [ "$RUNNER_OS" = macOS ]; then DBG="${BIN}.dSYM"; FMT=brew; else DBG="${BIN}.debug"; FMT=apk; fi
           tar -czf "dist/${BIN}-debug.tar.gz" -C cmake-build/apps/cli "$DBG"
-          (cd dist && shasum -a 256 "${BIN}.tar.gz" > "${BIN}.tar.gz.sha256")
-          (cd dist && shasum -a 256 "${BIN}-debug.tar.gz" > "${BIN}-debug.tar.gz.sha256")
-          echo "archive=dist/${BIN}.tar.gz" >> "$GITHUB_OUTPUT"
-          echo "debug_archive=dist/${BIN}-debug.tar.gz" >> "$GITHUB_OUTPUT"
+          # CycloneDX SBOM of what this archive was built from: the
+          # FetchContent checkouts and the statically linked system
+          # libraries recorded by the build.
+          python3 scripts/release/build_sbom.py --build-dir cmake-build \
+            --version "$EUXIS_VERSION" --target "$TARGET" \
+            --artifact "dist/${BIN}.tar.gz" \
+            --packages cmake-build/system-packages.txt --packages-format "$FMT" \
+            --output "dist/${BIN}.cdx.json"
+          for f in "${BIN}.tar.gz" "${BIN}-debug.tar.gz" "${BIN}.cdx.json"; do
+            (cd dist && shasum -a 256 "$f" > "$f.sha256")
+          done
+          {
+            echo "archive=dist/${BIN}.tar.gz"
+            echo "debug_archive=dist/${BIN}-debug.tar.gz"
+            echo "sbom=dist/${BIN}.cdx.json"
+          } >> "$GITHUB_OUTPUT"
           ls -la dist
 
       - name: Install cosign
         if: github.event_name != 'pull_request'
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
         with:
           cosign-release: 'v2.4.1'
 
       - name: Sign (keyless via Sigstore OIDC)
         if: github.event_name != 'pull_request'
         env:
-          COSIGN_EXPERIMENTAL: 1
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+          DEBUG_ARCHIVE: ${{ steps.package.outputs.debug_archive }}
+          SBOM: ${{ steps.package.outputs.sbom }}
         run: |
-          for f in "${{ steps.package.outputs.archive }}" "${{ steps.package.outputs.debug_archive }}"; do
+          for f in "$ARCHIVE" "$DEBUG_ARCHIVE" "$SBOM"; do
             cosign sign-blob --yes --bundle "$f.cosign.bundle" "$f"
           done
 
       - name: Generate SLSA build provenance (in-toto Statement)
         if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: |
             ${{ steps.package.outputs.archive }}
             ${{ steps.package.outputs.debug_archive }}
+            ${{ steps.package.outputs.sbom }}
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: euxis-${{ matrix.target }}
           path: dist/*
 
   linux-packages:
-    name: Build .deb + .rpm packages
-    runs-on: ${{ matrix.runner_override || 'ubuntu-24.04' }}
+    name: Package .deb + .rpm (${{ matrix.arch }})
+    # Wraps the static musl binary from the build job, so the packages
+    # carry exactly the binary of the tarball and need no dependencies.
+    # Through v0.0.18 this job compiled a separate glibc binary whose
+    # packages declared none of the libraries it loads, and discarded them.
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write       # Sigstore keyless OIDC
+      attestations: write   # build provenance for the packages
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: amd64
-            cmake_arch_flag: ""
+            runner: ubuntu-24.04
           - arch: arm64
-            cmake_arch_flag: ""
-            runner_override: ubuntu-24.04-arm
+            runner: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install build dependencies
+      - name: Download the static binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: euxis-linux-${{ matrix.arch }}
+          path: build-dist
+
+      - name: Build .deb and .rpm
+        id: pkg
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
-          # g++-14 comes from the Ubuntu 24.04 archive (no toolchain PPA).
-          sudo apt-get update
-          sudo apt-get install -y g++-14 gcc-14 libsodium-dev libsqlite3-dev \
-            pkg-config rpm
-          echo "CC=gcc-14"  >> "$GITHUB_ENV"
-          echo "CXX=g++-14" >> "$GITHUB_ENV"
-
-      - name: Configure (Release + install prefix)
-        run: |
-          cmake -B cmake-build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-            -DEUXIS_NATIVE_ARCH=OFF \
-            -DEUXIS_DISABLE_SANITIZERS=ON \
-            ${{ matrix.cmake_arch_flag }}
-
-      - name: Build CLI target
-        # A bare `--parallel` is an unbounded `make -j`: on v0.0.12 it
-        # started every euxis-cli-lib TU at once and the job was killed
-        # (exit 143) two minutes later. Same cap as the build job.
-        run: cmake --build cmake-build --parallel 2 --target euxis-cli
-
-      - name: No sanitizer runtime linked
-        run: |
-          ldd cmake-build/apps/cli/euxis-cli
-          if ldd cmake-build/apps/cli/euxis-cli | grep -Ei 'asan|ubsan|tsan|lsan'; then
-            echo "::error::packaged binary links a sanitizer runtime"
-            exit 1
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rpm >/dev/null
+          # Pull requests package under a placeholder tag.
+          tag="$EUXIS_VERSION"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || tag=v0.0.0
+          archive="build-dist/euxis-${EUXIS_VERSION}-linux-${ARCH}.tar.gz"
+          if [ "$tag" != "$EUXIS_VERSION" ]; then
+            mkdir -p retag
+            tar -xzf "$archive" -C retag
+            mv "retag/euxis-${EUXIS_VERSION}-linux-${ARCH}" "retag/euxis-${tag}-linux-${ARCH}"
+            archive="retag/euxis-${tag}-linux-${ARCH}.tar.gz"
+            (cd retag && tar -czf "euxis-${tag}-linux-${ARCH}.tar.gz" "euxis-${tag}-linux-${ARCH}")
           fi
+          scripts/release/package-linux.sh "$archive" "$tag" "$ARCH" dist
+          for f in dist/*.deb dist/*.rpm; do
+            (cd dist && sha256sum "$(basename "$f")" > "$(basename "$f").sha256")
+          done
+          {
+            echo "deb=dist/euxis-${tag}-linux-${ARCH}.deb"
+            echo "rpm=dist/euxis-${tag}-linux-${ARCH}.rpm"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Emit .deb + .rpm via CPack
+      - name: Packages install and run
+        env:
+          DEB: ${{ steps.pkg.outputs.deb }}
+          RPM: ${{ steps.pkg.outputs.rpm }}
         run: |
-          mkdir -p dist
-          cd cmake-build
-          cpack -G DEB -D CPACK_PACKAGE_FILE_NAME="euxis-${EUXIS_VERSION}-linux-${{ matrix.arch }}"
-          cpack -G RPM -D CPACK_PACKAGE_FILE_NAME="euxis-${EUXIS_VERSION}-linux-${{ matrix.arch }}"
-          mv ./*.deb ./*.rpm ../dist/ 2>/dev/null || true
-          cd ../dist
-          ls -la
+          dpkg-deb --info "$DEB"
+          test -z "$(dpkg-deb --field "$DEB" Depends)"
+          sudo dpkg -i "$DEB"
+          /usr/bin/euxis --version
+          sudo dpkg -r euxis
+          rpm -qip "$RPM"
+          rpm -qlp "$RPM" | grep -qx /usr/bin/euxis
+          test -z "$(rpm -qp --requires "$RPM" | grep -v '^rpmlib(')"
+          mkdir rpm-root
+          (cd rpm-root && rpm2cpio "../$RPM" | cpio -idm --quiet)
+          rpm-root/usr/bin/euxis --version
+
+      - name: Install cosign
+        if: github.event_name != 'pull_request'
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+        with:
+          cosign-release: 'v2.4.1'
+
+      - name: Sign packages
+        if: github.event_name != 'pull_request'
+        env:
+          DEB: ${{ steps.pkg.outputs.deb }}
+          RPM: ${{ steps.pkg.outputs.rpm }}
+        run: |
+          for f in "$DEB" "$RPM"; do
+            cosign sign-blob --yes --bundle "$f.cosign.bundle" "$f"
+          done
+
+      - name: Build provenance for the packages
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: |
+            ${{ steps.pkg.outputs.deb }}
+            ${{ steps.pkg.outputs.rpm }}
 
       - name: Upload package artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: euxis-packages-linux-${{ matrix.arch }}
           path: dist/*
 
   publish:
     name: Publish release
-    # linux-packages is intentionally not in `needs:`. Its stalls and
-    # kills (run #27888557585, v0.0.12) came from an unbounded
-    # `make -j`, now capped; attaching .deb/.rpm to releases is a
-    # separate follow-up. The job still runs in parallel, and on pull
-    # requests that touch this file, so it is validated without
-    # re-running the whole workflow.
     if: github.event_name != 'pull_request'
-    needs: [build]
+    needs: [build, linux-packages]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the release and upload its assets
+      id-token: write   # Sigstore keyless OIDC for SHA256SUMS
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # compose_notes.py needs the tags and history
+          persist-credentials: false
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           # Only the euxis-* artifacts; the docker/buildx job uploads a
           # zero-byte attestation artifact with tildes in its name
@@ -320,23 +386,23 @@ jobs:
         run: |
           cd dist
           cat ./*.sha256 > SHA256SUMS
-          ls -la
+          cat SHA256SUMS
+
+      - name: Homebrew formula
+        # Rendered from SHA256SUMS, attached to the release, and proposed
+        # to the tap by the homebrew job once the release verifies.
+        run: |
+          python3 scripts/release/render_formula.py "$EUXIS_VERSION" dist/SHA256SUMS > dist/euxis.rb
+          cat dist/euxis.rb
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
 
       - name: Sign SHA256SUMS
         run: |
           cosign sign-blob --yes \
             --bundle dist/SHA256SUMS.cosign.bundle \
             dist/SHA256SUMS
-
-      # The release title is "euxis <version>" without the tag's leading
-      # "v" (standards: Key Release Invariants). Left unset, GitHub titles
-      # the release with the bare tag, as v0.0.15 and v0.0.16 were.
-      - name: Release title
-        id: title
-        run: echo "name=euxis ${EUXIS_VERSION#v}" >> "$GITHUB_OUTPUT"
 
       # Blocking: annotated, signed, "euxis <tag>", on main, and every
       # version carrier current (standards: Release Preflight Is
@@ -348,6 +414,19 @@ jobs:
           git fetch --force origin "refs/tags/${EUXIS_VERSION}:refs/tags/${EUXIS_VERSION}"
           python3 scripts/release/preflight.py "$EUXIS_VERSION"
 
+      # Every file attached to the release, listed once. Each file must
+      # be uploaded exactly once: v0.0.13 listed SHA256SUMS.cosign.bundle
+      # twice, the duplicate upload replaced the first, and publish
+      # failed with a 404 on the asset it had just deleted.
+      - name: Asset list
+        run: |
+          (cd dist && printf '%s\n' *.tar.gz *.cdx.json *.deb *.rpm *.sha256 \
+            *.cosign.bundle SHA256SUMS euxis.rb | sort -u) > assets.txt
+          cat assets.txt
+          for want in '.tar.gz' '.cdx.json' '.deb' '.rpm' 'SHA256SUMS' 'euxis.rb'; do
+            grep -qF -- "$want" assets.txt || { echo "::error::no ${want} asset"; exit 1; }
+          done
+
       # Highlights come from .github/releases/<tag>.md at the tag; the
       # script adds What's Changed, Checksums and the Full Changelog link,
       # and fails (so nothing is published) when a piece is missing.
@@ -355,57 +434,54 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The same globs as `files:` below: every attached asset.
-          (cd dist && sha256sum -- *.tar.gz *.tar.gz.sha256 *.cosign.bundle SHA256SUMS) \
-            > release-sums.txt
+          (cd dist && xargs -a ../assets.txt sha256sum --) > release-sums.txt
           python3 scripts/release/compose_notes.py "$EUXIS_VERSION" \
             --sums release-sums.txt > release-notes.md
           cat release-notes.md
 
+      # gh instead of a third-party release action: one less action with
+      # contents: write. The release is titled "euxis <version>" without
+      # the tag's leading "v" (standards: Key Release Invariants).
       - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ env.EUXIS_VERSION }}
-          name: ${{ steps.title.outputs.name }}
-          body_path: release-notes.md
-          # `dist/*.deb` and `dist/*.rpm` are intentionally absent: the
-          # linux-packages job is decoupled from publish (see PR #106).
-          # The .tar.gz / .sha256 / cosign bundles + Docker image are the
-          # distribution channel; attaching .deb/.rpm is a separate
-          # follow-up. Keeping fail_on_unmatched_files=true so an
-          # unintentional regression on the *present* artifacts still
-          # surfaces immediately.
-          fail_on_unmatched_files: true
-          # Each file must match exactly one pattern: v0.0.13 listed
-          # SHA256SUMS.cosign.bundle twice (here and via *.cosign.bundle),
-          # the duplicate upload replaced the first, and publish failed
-          # with a 404 on the asset it had just deleted.
-          files: |
-            dist/*.tar.gz
-            dist/*.tar.gz.sha256
-            dist/*.cosign.bundle
-            dist/SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -t files < <(sed 's|^|dist/|' assets.txt)
+          if gh release view "$EUXIS_VERSION" >/dev/null 2>&1; then
+            gh release edit "$EUXIS_VERSION" --title "euxis ${EUXIS_VERSION#v}" \
+              --notes-file release-notes.md
+            gh release upload "$EUXIS_VERSION" --clobber "${files[@]}"
+          else
+            gh release create "$EUXIS_VERSION" --verify-tag \
+              --title "euxis ${EUXIS_VERSION#v}" --notes-file release-notes.md \
+              "${files[@]}"
+          fi
 
   docker:
-    name: Build and push Docker image
+    name: Build, push and sign the image
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write
-      id-token: write
+      packages: write       # push to GHCR
+      id-token: write       # Sigstore keyless OIDC
+      attestations: write   # build provenance on the image digest
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/euxis
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download linux-amd64 binary
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: euxis-linux-amd64
           path: dist
 
       - name: Download linux-arm64 binary
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: euxis-linux-arm64
           path: dist
@@ -424,27 +500,130 @@ jobs:
           mv "ctx/linux/arm64/euxis-${EUXIS_VERSION}-linux-arm64" ctx/linux/arm64/euxis
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push multi-arch image
-        uses: docker/build-push-action@v7
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: scripts/release/Dockerfile.scratch
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/euxis:${{ env.EUXIS_VERSION }}
-            ghcr.io/${{ github.repository_owner }}/euxis:latest
+            ${{ env.IMAGE }}:${{ env.EUXIS_VERSION }}
+            ${{ env.IMAGE }}:latest
           provenance: true
           sbom: true
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+        with:
+          cosign-release: 'v2.4.1'
+
+      # Sign the pushed digest, never a tag: a tag can move after signing.
+      - name: Sign the image (keyless)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Build provenance for the image
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  verify:
+    name: Verify the published release
+    # Checks what a user would check, against what was published. A
+    # failure here fails the release run.
+    if: github.event_name != 'pull_request'
+    needs: [publish, docker]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/euxis
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+        with:
+          cosign-release: 'v2.4.1'
+
+      - name: Image signature and provenance
+        run: |
+          identity="^https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/release\.yml@"
+          cosign verify "${IMAGE}:${EUXIS_VERSION}" \
+            --certificate-identity-regexp "$identity" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+          gh attestation verify "oci://${IMAGE}:${EUXIS_VERSION}" --owner "$GITHUB_REPOSITORY_OWNER"
+
+      - name: Release assets, checksums, signatures and provenance
+        run: |
+          gh release download "$EUXIS_VERSION" --repo "$GITHUB_REPOSITORY" --dir assets
+          cd assets
+          identity="^https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/release\.yml@"
+          cosign verify-blob --bundle SHA256SUMS.cosign.bundle \
+            --certificate-identity-regexp "$identity" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+          sha256sum -c SHA256SUMS
+          for f in *.tar.gz *.cdx.json *.deb *.rpm; do
+            cosign verify-blob --bundle "$f.cosign.bundle" \
+              --certificate-identity-regexp "$identity" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$f"
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" >/dev/null
+          done
+          echo "every asset verified"
+
+  homebrew:
+    name: Propose the formula to the tap
+    # Opens a pull request on sebastienrousseau/homebrew-tap with the
+    # verified release's formula. Needs a TAP_PUSH_TOKEN secret with
+    # contents and pull-requests write on the tap; skipped without it.
+    if: github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      TAP_REPO: sebastienrousseau/homebrew-tap
+      TAP_PUSH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+    steps:
+      - name: Open the tap pull request
+        if: env.TAP_PUSH_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+        run: |
+          gh release download "$EUXIS_VERSION" --repo "$GITHUB_REPOSITORY" --pattern euxis.rb
+          branch="bump/euxis-${EUXIS_VERSION#v}"
+          base=$(gh api "repos/${TAP_REPO}" --jq .default_branch)
+          base_sha=$(gh api "repos/${TAP_REPO}/git/ref/heads/${base}" --jq .object.sha)
+          gh api "repos/${TAP_REPO}/git/refs" -f ref="refs/heads/${branch}" -f sha="$base_sha" >/dev/null
+          old_sha=$(gh api "repos/${TAP_REPO}/contents/Formula/euxis.rb?ref=${branch}" --jq .sha)
+          # A commit made through the contents API is signed by GitHub,
+          # which the tap's signed-commit rule accepts.
+          gh api -X PUT "repos/${TAP_REPO}/contents/Formula/euxis.rb" \
+            -f message="euxis ${EUXIS_VERSION#v}" -f branch="$branch" \
+            -f sha="$old_sha" -f content="$(base64 -w0 euxis.rb)" >/dev/null
+          gh pr create --repo "$TAP_REPO" --base "$base" --head "$branch" \
+            --title "euxis ${EUXIS_VERSION#v}" \
+            --body "This PR updates euxis to ${EUXIS_VERSION#v}.
+
+          Rendered by the euxis release workflow from the signed SHA256SUMS of https://github.com/${GITHUB_REPOSITORY}/releases/tag/${EUXIS_VERSION}."
+
+      - name: No tap token
+        if: env.TAP_PUSH_TOKEN == ''
+        run: echo "::notice::TAP_PUSH_TOKEN is not set; the formula is attached to the release as euxis.rb"
