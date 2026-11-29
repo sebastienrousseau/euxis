@@ -224,7 +224,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
         with:
-          cosign-release: 'v2.4.1'
+          cosign-release: 'v3.1.4'
 
       - name: Sign (keyless via Sigstore OIDC)
         if: github.event_name != 'pull_request'
@@ -331,7 +331,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
         with:
-          cosign-release: 'v2.4.1'
+          cosign-release: 'v3.1.4'
 
       - name: Sign packages
         if: github.event_name != 'pull_request'
@@ -397,6 +397,8 @@ jobs:
 
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: 'v3.1.4'
 
       - name: Sign SHA256SUMS
         run: |
@@ -529,7 +531,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
         with:
-          cosign-release: 'v2.4.1'
+          cosign-release: 'v3.1.4'
 
       # Sign the pushed digest, never a tag: a tag can move after signing.
       - name: Sign the image (keyless)
@@ -561,7 +563,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
         with:
-          cosign-release: 'v2.4.1'
+          cosign-release: 'v3.1.4'
 
       - name: Image signature and provenance
         run: |
