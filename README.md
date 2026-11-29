@@ -5,7 +5,7 @@
 <h1 align="center">euxis</h1>
 
 <p align="center">
-  An ultra-fast, automated security auditor for your codebase.
+  An automated security auditor for your codebase that ships evidence you can verify offline.
 </p>
 
 <p align="center">
@@ -20,11 +20,11 @@
 
 ## What this actually is
 
-**Euxis verifies code the way a human security auditor would — except in under three minutes — and ships a Sigstore-signed evidence pack any regulator can verify offline.**
+**Euxis reviews code the way a security auditor would, on every change in CI, and ships a signed evidence pack that anyone holding your public key can verify offline.**
 
-When a software team needs to prove their app meets SOC 2, ISO 27001, NIST, OWASP, or any of fourteen other frameworks, they normally pay a human expert to spend weeks reading code, running checks, and writing reports. Euxis is a single binary you drop into your CI pipeline: every time the code changes, it runs the same audit a human would, and emits a tamper-proof, regulator-ready evidence pack.
+When a software team needs evidence for an audit, they normally pay a human expert to spend weeks reading code, running checks, and writing reports. Euxis is a single binary you drop into your CI pipeline: every time the code changes, it runs the same checks and emits a signed evidence pack. Today it ships readiness checklists for SOC 2 and ISO 27001 (`euxis certify-readiness --framework soc2|iso27001`) and tags findings with CWE and the OWASP Top 10 (2025); control-by-control mappings for further frameworks are planned, not shipped.
 
-The evidence pack is a **Sigstore Bundle v0.3** — an in-toto Statement v1 wrapped in a SLSA v1.2 provenance predicate, DSSE-signed with Ed25519, and bundled with the SARIF findings, CycloneDX 1.6 + SPDX 3.0.1 SBOMs, and OpenVEX exception document. A verifier (auditor, regulator, SOC) checks the chain offline with `euxis verify` or any sigstore-compatible tool — no contact to a vendor service required. See [`docs/evidence-packs/anatomy.md`](docs/evidence-packs/anatomy.md) for the full anatomy and [`docs/evidence-packs/verifying-a-bundle.md`](docs/evidence-packs/verifying-a-bundle.md) for the verification run-book.
+The evidence pack is an in-toto Statement v1 with a SLSA v1.2 provenance predicate, DSSE-signed with a self-signed Ed25519 key and stored in the Sigstore Bundle v0.3 JSON layout. It has no Fulcio certificate or Rekor entry yet: Sigstore keyless signing is planned. A verifier (auditor, regulator, SOC) checks it offline with `euxis verify --key=<signer.pub>` against the signer's public key, with no contact to a vendor service. See [`docs/evidence-packs/anatomy.md`](docs/evidence-packs/anatomy.md) for the full anatomy and [`docs/evidence-packs/verifying-a-bundle.md`](docs/evidence-packs/verifying-a-bundle.md) for the verification run-book.
 
 The same engine ships as an embeddable C++23 SDK across sixteen libraries, so teams building agentic verification systems can wire it directly into their own product — see [Embedding euxis in C++](#embedding-euxis-in-c) below.
 
@@ -38,19 +38,19 @@ The same engine ships as an embeddable C++23 SDK across sixteen libraries, so te
 | **FinOps router** | A smart budget manager. Routes easy tasks to cheap models (Ollama, Haiku) and hard tasks to expensive ones (Opus, GPT-5), so you don't overpay. |
 | **A2A v0.2 agent meshes** | A standardised wire protocol that lets independent agents trade tasks. Open spec; not Euxis-specific. |
 | **CI pipeline integration** | Drop it into GitHub Actions / GitLab CI / Jenkins. Runs every time someone pushes code. Fails the build if a compliance gate breaks. |
-| **Forensic mode** | The deepest review mode (`euxis review --forensic`). Adds supply-chain audit, dependency provenance, and admission-policy enforcement. ~3 minutes vs ~45 seconds for triage. |
+| **Forensic mode** | The deepest review mode (`euxis review --forensic`). Adds supply-chain audit, dependency provenance, and admission-policy enforcement. Time budget 10 minutes, against 45 seconds for triage. |
 
 ## How you use it
 
 ```bash
-euxis triage .                              # 45-second bounded scan
-euxis check .                               # standard verification, ~3 min
+euxis triage .                              # bounded triage (45 s budget)
+euxis check .                               # standard verification (3 min budget)
 euxis review . --forensic                   # forensic depth + supply-chain audit
 euxis certify-readiness . --framework soc2  # SOC 2 readiness report
 
 euxis sbom . --format=both                  # CycloneDX 1.6 + SPDX 3.0.1
 euxis slopsquatting .                       # LLM-hallucinated-package guard
-euxis attest evidence.tar.gz                # Sigstore-signed evidence bundle
+euxis attest evidence.tar.gz                # Ed25519-signed evidence bundle
 euxis verify evidence.tar.gz.sigstore.json --key=signer.pub --artifact=evidence.tar.gz  # offline check
 euxis cache stats                           # incremental scan cache
 ```
@@ -120,7 +120,7 @@ Detects the platform, downloads the matching tarball from the GitHub Release, ve
 | **RHEL / Fedora / openSUSE (`.rpm`)** | `sudo rpm -i https://github.com/sebastienrousseau/euxis/releases/latest/download/euxis-linux-amd64.rpm` |
 | **Docker (GHCR, multi-arch)** | `docker run --rm ghcr.io/sebastienrousseau/euxis:latest --version` |
 
-The `.deb` / `.rpm` packages and the multi-arch Docker image are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on every `v*` tag push, signed via Sigstore keyless OIDC, and attested with GitHub-native SLSA build provenance.
+The `.deb` / `.rpm` packages and the multi-arch Docker image are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on every `v*` tag push, signed via Sigstore keyless OIDC, and attested with GitHub-native SLSA build provenance (from v0.0.19, the image signature too; see [SECURITY.md](SECURITY.md#verifying-a-release)).
 
 ### Build from source
 
@@ -174,8 +174,8 @@ euxis doctor
 ## Quick start
 
 ```bash
-euxis triage .                              # 45-second bounded triage
-euxis check .                               # standard verification, ~3 min
+euxis triage .                              # bounded triage (45 s budget)
+euxis check .                               # standard verification (3 min budget)
 euxis review . --forensic                   # forensic depth + supply-chain audit
 euxis certify-readiness . --framework soc2  # SOC 2 readiness report
 euxis compare .                             # triage vs deep, side-by-side
@@ -195,7 +195,7 @@ The Core group is the daily-driver surface. Aliases map to the canonical command
 | Command | Alias | What it does |
 |---|---|---|
 | `euxis check [target]` | — | Standard verification. The default mode. |
-| `euxis triage [target]` | `euxis quick` | Fast bounded triage, ~45 seconds. |
+| `euxis triage [target]` | `euxis quick` | Fast bounded triage (45-second time budget). |
 | `euxis review [target]` | `euxis deep` | Deep verification, standard or `--forensic`. |
 | `euxis certify-readiness [target] --framework <name>` | — | Certification readiness across 18 domains. |
 | `euxis compare <target>` | — | Diff triage results against deep verification. |

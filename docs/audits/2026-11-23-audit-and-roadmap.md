@@ -33,7 +33,7 @@ Today, though, several things the product promises don't work:
 3. **Scanning runs the scanned repo's code.** Euxis auto-runs `cargo test`, `npm test` and `go test`, or the repo's own `.euxis.yaml` `verify:` commands (`fleet.cpp:525+`, V). There is no opt-out. Running a scanner on fork PRs is therefore arbitrary code execution.
 4. **Detection quality.** The rule engine and taint analysis do substring matching on every node in the code graph (CPG). So one hit is reported on every enclosing node, flows are over- and under-reported, sink locations are whole functions, and fingerprints are unstable (`rule_engine.cpp:176-184`, V).
 5. **Claims ahead of the code.** The README promises:
-   - "SOC 2, ISO 27001, NIST … fourteen other frameworks". Only the CWE Top 25 and OWASP Top 10 taxonomies ship.
+   - "SOC 2, ISO 27001, NIST … fourteen other frameworks". Only the CWE Top 25 and OWASP Top 10 taxonomies ship. <!-- lint-retracted-ok -->
    - "Sigstore-signed". Bundles are self-signed Ed25519, with no Fulcio certificate or Rekor transparency log.
    - SARIF and `--fix` on `check`. Neither works.
 

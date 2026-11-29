@@ -59,6 +59,13 @@ jobs:
             # phrasing must not return until __cpp_lib_generator is
             # defined across supported toolchains.
             "C++23 \`std::generator\` yielding"
+
+            # README overclaims retracted in v0.0.19 (WP-M1.6): only
+            # SOC 2 and ISO 27001 readiness checklists and the CWE and
+            # OWASP Top 10 taxonomies ship, and no scan time has been
+            # measured (the 45 s / 3 min / 10 min figures are budgets).
+            "fourteen other frameworks"
+            "under three minutes"
           )
 
           fail=0
