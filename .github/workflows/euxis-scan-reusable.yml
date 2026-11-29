@@ -32,18 +32,20 @@ on:
 
 permissions:
   contents: read
-  security-events: write   # SARIF upload
-  id-token: write          # Sigstore verify
-  actions: read
 
 jobs:
   audit:
+    permissions:
+      contents: read
+      security-events: write   # SARIF upload
+      actions: read
     name: euxis ${{ inputs.mode }}
     runs-on: ${{ inputs.runs-on }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: sebastienrousseau/euxis/.github/actions/euxis-scan@v1
         id: scan
         with:
@@ -55,13 +57,14 @@ jobs:
         if: github.event_name == 'pull_request' && always()
         env:
           GH_TOKEN: ${{ github.token }}
+          COUNT: ${{ steps.scan.outputs.findings-count }}
+          MODE: ${{ inputs.mode }}
         run: |
           if [ -f euxis-results.sarif ]; then
-            COUNT='${{ steps.scan.outputs.findings-count }}'
             {
               echo "## euxis scan"
               echo ""
-              echo "- Mode: \`${{ inputs.mode }}\`"
+              echo "- Mode: \`${MODE}\`"
               echo "- Findings: ${COUNT}"
               echo "- SARIF: uploaded to Code Scanning"
               echo "- Evidence pack: workflow artifacts"

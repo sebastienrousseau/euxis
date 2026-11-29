@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Every GitHub Action is pinned by commit SHA**: the 62 `uses:` references in the workflows and the shipped `euxis-scan` Action named a moving tag (`@v4`) and the Bencher CLI a branch (`@main`), so whoever could move a tag could run code in CI with the job's token. Each now names a full commit SHA with its version in a comment; Bencher moves to v0.6.17. Dependabot keeps them current, now also in `.github/actions/*`, and waits 7 days before proposing any new version (security updates are not delayed)
+- **Workflow tokens are read-only unless a job needs more**: every workflow defaults to `contents: read`, and only the jobs that sign, attest, upload or publish ask for `id-token`, `attestations`, `security-events`, `packages` or `contents: write`. `release.yml` granted all three write scopes to every job, and `cpp.yml` had no permissions block. The reusable scan workflow drops `id-token: write`, which verifying a signature does not need. No checkout keeps its credentials in `.git/config` (`persist-credentials: false`)
+- **The `euxis-scan` Action no longer expands inputs inside its scripts**: `mode`, `target`, the output paths, `fail-on` and `version` were written into `run:` blocks with `${{ }}`, so a crafted input (for example a branch name passed through) could run shell commands in the caller's job. They now reach the scripts as environment variables, as do the Bencher matrix values and the reusable workflow's summary fields. zizmor reports no finding on `.github/` apart from the self-reference fixed next
+
 ### Changed
 - **The branding signature points at the GitHub repository**: the engine line of `data/config/branding/signature.txt` ends in `https://github.com/sebastienrousseau/euxis` instead of `https://euxis.co`, which downstream PR signature checks (dotfiles `pr-signature.yml`) require. The PR template, `docs/essentials/core-concepts/branding.md`, `docs/user-guide.md` and the docs-branding, gatekeeper and writer agent prompts now show the current `THE ARCHITECT` / `THE ENGINE` footer; they still showed the retired "Designed by / Engineered with" wording and the euxis.co URL
 
