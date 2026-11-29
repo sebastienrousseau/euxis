@@ -1,6 +1,6 @@
-# Fleet Guide (v0.0.18)
+# Fleet Guide (v0.0.19)
 
-Version v0.0.18
+Version v0.0.19
 
 This document has moved to `docs/guides/fleet-guide.md`.
 

@@ -1082,7 +1082,7 @@ echo "Report saved to ~/euxis-bug-report.txt"
    - Expected vs actual behavior
    - Relevant log snippets
 
-3. **Security issues:** Email security@euxis.co (do not post publicly)
+3. **Security issues:** report privately at https://github.com/sebastienrousseau/euxis/security/advisories/new (do not post publicly; see SECURITY.md)
 
 ---
 

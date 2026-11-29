@@ -1,146 +1,102 @@
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
 # Security Policy
 
-## Our Commitment
+## Supported versions
 
-The Euxis team takes security seriously. We appreciate your efforts to responsibly disclose your findings and will make every effort to acknowledge your contributions.
+Security fixes go into the next release; there are no back-ports.
 
-## Supported Versions
+| Version              | Supported |
+| -------------------- | --------- |
+| Latest release       | Yes       |
+| Any earlier release  | No        |
 
-We provide security updates for the following versions:
+Upgrade to the latest release to receive fixes. The releases page lists
+it: <https://github.com/sebastienrousseau/euxis/releases/latest>.
 
-| Version  | Supported          |
-| -------- | ------------------ |
-| v0.0.18  | :white_check_mark: |
-| v0.0.9   | :white_check_mark: |
-| < v0.0.9 | :x:                |
+## Reporting a vulnerability
 
-Users are strongly encouraged to upgrade to the latest supported version to ensure they receive all security patches.
+**Do not open a public issue, discussion or pull request.**
 
-## Reporting a Vulnerability
+Report privately through GitHub:
+<https://github.com/sebastienrousseau/euxis/security/advisories/new>
+("Report a vulnerability" on the repository's Security tab). Only the
+maintainer sees the report, and the fix and advisory are prepared in the
+same private thread. There is no security email address.
 
-### How to Report
+Please include:
 
-**Please do not report security vulnerabilities through public GitHub issues.**
+1. the affected version (`euxis --version`) and platform;
+2. what an attacker controls (a scanned repository, a gateway request, a
+   configuration file, an environment variable) and what they gain;
+3. steps or a proof of concept that reproduce it;
+4. a suggested fix, if you have one.
 
-Instead, please report security vulnerabilities via email to:
+### What happens next
 
-**Email:** [security@euxis.co](mailto:security@euxis.co)
+| Step                         | Target                                       |
+| ---------------------------- | -------------------------------------------- |
+| Acknowledgement              | within 7 days                                |
+| Assessment with a plan       | within 30 days                               |
+| Fix for a critical or high   | in the next release, as soon as it is ready  |
+| Advisory and CVE             | published with the fixed release             |
 
-### Response Timeline
-
-- **Acknowledgment:** Within 48 hours of receipt
-- **Initial Assessment:** Within 7 business days
-- **Resolution Timeline:** Varies based on severity; critical issues are prioritized
-
-### What to Include in Your Report
-
-To help us triage and respond to your report efficiently, please include:
-
-1. **Description:** A clear description of the vulnerability
-2. **Impact:** The potential security impact and severity assessment
-3. **Steps to Reproduce:** Detailed steps to reproduce the issue, including:
-   - Affected version(s)
-   - Operating system and environment details
-   - Configuration settings (if relevant)
-4. **Proof of Concept:** Code snippets, screenshots, or logs demonstrating the vulnerability
-5. **Suggested Fix:** If you have recommendations for remediation (optional)
-6. **Contact Information:** Your preferred method of contact for follow-up
-
-### What NOT to Do
-
-- **Do not** disclose the vulnerability publicly before we have had a chance to address it
-- **Do not** exploit the vulnerability beyond what is necessary to demonstrate the issue
-- **Do not** access, modify, or delete data belonging to other users
-- **Do not** perform actions that could degrade the service for other users
-- **Do not** use social engineering, phishing, or physical attacks against our team
-
-## Security Measures
-
-Euxis implements multiple layers of security controls:
-
-### Input Validation
-
-- All user inputs are validated and sanitized before processing
-- Strict type checking and boundary validation are enforced
-- Command injection prevention through parameterized execution
-
-### Sandboxed Execution
-
-- Operations run in isolated, sandboxed environments
-- Process isolation prevents unauthorized system access
-- Resource limits prevent denial-of-service conditions
-- File system access is restricted to designated directories
-
-### Credential Handling
-
-- **No credential storage:** Euxis does not store user credentials locally
-- API keys and tokens are handled securely in memory
-- Sensitive data is never written to logs or persistent storage
-- Environment variables are used for sensitive configuration
-
-### Audit Logging
-
-- Security-relevant events are logged for audit purposes
-- Logs do not contain sensitive information (credentials, tokens, PII)
-- Log integrity is maintained for forensic analysis
-- Retention policies comply with organizational requirements
-
-## Security Update Process
-
-1. **Discovery:** Security issues are identified through internal review, automated scanning, or external reports
-2. **Triage:** Issues are assessed for severity using CVSS scoring
-3. **Development:** Patches are developed and tested in isolated environments
-4. **Review:** Security fixes undergo code review and security testing
-5. **Release:** Updates are released with appropriate security advisories
-6. **Notification:** Users are notified through release notes and, for critical issues, direct communication
-
-### Severity Classifications
-
-| Severity | CVSS Score | Response Time |
-| -------- | ---------- | ------------- |
-| Critical | 9.0 - 10.0 | 24-48 hours   |
-| High     | 7.0 - 8.9  | 7 days        |
-| Medium   | 4.0 - 6.9  | 30 days       |
-| Low      | 0.1 - 3.9  | 90 days       |
-
-## Acknowledgments
-
-We believe in recognizing the security researchers who help keep Euxis secure. With your permission, we will acknowledge your contribution in our security advisories and release notes.
-
-### Hall of Fame
-
-We maintain a list of security researchers who have responsibly disclosed vulnerabilities to us. If you would like to be recognized, please let us know when submitting your report.
-
-*No acknowledgments yet - be the first!*
-
-## Secure Communication
-
-For sensitive communications, encrypt messages to [security@euxis.co](mailto:security@euxis.co).
-A PGP public key will be published at `https://euxis.co/.well-known/security.txt` when available.
+These are targets for a single maintainer, not contractual guarantees.
+Reporters are credited in the advisory unless they ask not to be.
 
 ## Scope
 
-This security policy applies to:
+In scope: the `euxis` CLI and gateway, the libraries in `libs/`, the
+GitHub Action in `.github/actions/euxis-scan`, the release artifacts
+(binaries, packages, container image, Homebrew formula) and the release
+workflow that builds them.
 
-- The Euxis CLI application
-- Official Euxis repositories on GitHub
-- Associated build and release infrastructure
+Treat as hostile, and report a way around:
 
-## Known acceptable risks
+- a repository being scanned (`euxis scan`, `check`, `triage`, `review`);
+- requests to the gateway;
+- evidence bundles passed to `euxis verify`.
 
-Some dependencies carry standing security advisories that we have evaluated and accepted as not affecting the shipped product. Each one is documented inline in `.github/dependabot.yml` so it is also visible to automated tooling.
+## Known limitations
 
-- **`chromadb` 1.x** — GHSA-rhcg-vfgg-c2c3 (critical, pre-authentication code injection). Used only by `docs/benchmarks/performance-verification.py`, a benchmark script in the documentation tree. The shipped C++ binaries (`apps/cli`, `apps/gateway`, `apps/publisher`, `apps/etx`) do not link or load `chromadb`, and the runtime never instantiates a `chromadb` client. No patched upstream version exists as of 2026-06; the Dependabot alert is suppressed via `ignore` until one ships. Re-evaluate on every chromadb minor release.
+These are open and tracked in `docs/audits/2026-11-23-audit-and-roadmap.md`;
+a report that only restates one is not needed, but a new way to exploit
+one is welcome.
 
-## Contact
+- Skills run directly, outside any sandbox, when nsjail is not installed,
+  even if a sandbox policy is set. Under nsjail, a `deny_all` network
+  policy still leaves the host network reachable.
+- The gateway binds `0.0.0.0` over plain HTTP by default and accepts
+  WebSocket clients without a token when none is configured. Bind it to
+  `127.0.0.1` or put it behind an authenticating proxy.
+- `euxis verify` checks a self-signed Ed25519 signature against the key
+  you pass with `--key`; it does not check a Sigstore certificate or a
+  transparency-log entry yet.
 
-For general security questions (not vulnerability reports), you may reach out to:
+## Verifying a release
 
-- **Security Team:** [security@euxis.co](mailto:security@euxis.co)
-- **General Inquiries:** Open a discussion on GitHub
+Every release asset is signed keyless with Sigstore from the release
+workflow and has GitHub build provenance; the container image is signed
+by digest. For example:
 
----
+```sh
+cosign verify-blob --bundle SHA256SUMS.cosign.bundle \
+  --certificate-identity-regexp '^https://github\.com/sebastienrousseau/euxis/\.github/workflows/release\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+sha256sum -c SHA256SUMS
+gh attestation verify euxis-<tag>-linux-amd64.tar.gz --repo sebastienrousseau/euxis
+cosign verify ghcr.io/sebastienrousseau/euxis:<tag> \
+  --certificate-identity-regexp '^https://github\.com/sebastienrousseau/euxis/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
-*This security policy follows industry best practices and aligns with SOC 2 Trust Services Criteria for security, availability, and confidentiality.*
+Image signatures and asset SBOMs start with v0.0.19.
 
-*Last updated: March 2026*
+## Accepted dependency advisories
+
+- **`chromadb` 1.x**: GHSA-rhcg-vfgg-c2c3 (critical, pre-authentication
+  code injection). Used only by `docs/benchmarks/performance-verification.py`;
+  no shipped binary links or loads it. No patched version exists; the
+  Dependabot `ignore` entry in `.github/dependabot.yml` is re-evaluated on
+  every chromadb minor release.

@@ -2,7 +2,7 @@ name: euxis-scan (reusable)
 # Reusable workflow: callers do
 #   jobs:
 #     audit:
-#       uses: sebastienrousseau/euxis/.github/workflows/euxis-scan-reusable.yml@v1
+#       uses: sebastienrousseau/euxis/.github/workflows/euxis-scan-reusable.yml@<commit-sha>
 #       with:
 #         mode: triage
 
@@ -32,19 +32,24 @@ on:
 
 permissions:
   contents: read
-  security-events: write   # SARIF upload
-  id-token: write          # Sigstore verify
-  actions: read
 
 jobs:
   audit:
+    permissions:
+      contents: read
+      security-events: write   # SARIF upload
+      actions: read
     name: euxis ${{ inputs.mode }}
     runs-on: ${{ inputs.runs-on }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: sebastienrousseau/euxis/.github/actions/euxis-scan@v1
+          persist-credentials: false
+      # Pinned to the commit of the Action it ships with; there is no v1
+      # tag, so @v1 never resolved. WP-M1.2 replaces this with a release
+      # tag once the Action's flags exist.
+      - uses: sebastienrousseau/euxis/.github/actions/euxis-scan@b58e1c894ffebe5ad7dbfcb34432f4474fa3de60 # feat/v0.0.19, inputs via env
         id: scan
         with:
           mode: ${{ inputs.mode }}
@@ -55,13 +60,14 @@ jobs:
         if: github.event_name == 'pull_request' && always()
         env:
           GH_TOKEN: ${{ github.token }}
+          COUNT: ${{ steps.scan.outputs.findings-count }}
+          MODE: ${{ inputs.mode }}
         run: |
           if [ -f euxis-results.sarif ]; then
-            COUNT='${{ steps.scan.outputs.findings-count }}'
             {
               echo "## euxis scan"
               echo ""
-              echo "- Mode: \`${{ inputs.mode }}\`"
+              echo "- Mode: \`${MODE}\`"
               echo "- Findings: ${COUNT}"
               echo "- SARIF: uploaded to Code Scanning"
               echo "- Evidence pack: workflow artifacts"

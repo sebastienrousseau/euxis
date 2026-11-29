@@ -331,6 +331,7 @@ void print_verify_help() {
     std::println("  --artifact=<path>       Also check that this file's sha256 matches a");
     std::println("                          subject of the signed statement.");
     std::println("");
+    std::println("A keyid in the bundle or on a signature must be the trusted key's.");
     std::println("The transparency log is not checked.");
 }
 
@@ -404,6 +405,25 @@ auto check_artifact_digest(const std::string& payload, const std::filesystem::pa
                            " does not match any subject of the signed statement");
 }
 
+// Every check whose failure is a policy violation, in order: the
+// bundle's keyid hint, the signature, then the artifact digest.
+auto check_bundle(const VerifyArgs& a, const euxis::attest::Bundle& bundle, const TrustedKey& key)
+    -> std::expected<void, std::string> {
+    // The hint is unauthenticated, but one naming another key means
+    // the bundle claims a different signer than the trusted one.
+    const auto want = euxis::attest::derive_keyid(key);
+    if (!bundle.public_key.hint.empty() && bundle.public_key.hint != want) {
+        return std::unexpected("bundle keyid " + bundle.public_key.hint +
+                               " is not the trusted key's keyid " + want);
+    }
+    auto payload = euxis::attest::verify_envelope(bundle.dsse_envelope, key);
+    if (!payload)
+        return std::unexpected(payload.error().message);
+    if (a.artifact_path.empty())
+        return {};
+    return check_artifact_digest(*payload, a.artifact_path);
+}
+
 void print_verified(const VerifyArgs& a, const TrustedKey& key) {
     std::println("euxis verify: signature OK");
     std::println("  keyid:    {}", euxis::attest::derive_keyid(key));
@@ -439,16 +459,9 @@ int cmd_verify_attest(Context& /*ctx*/, const std::vector<std::string>& argv) {
         return to_int(ExitCode::InfraError);
     }
 
-    auto payload = euxis::attest::verify_envelope(bundle->dsse_envelope, *key);
-    if (!payload) {
-        std::println(stderr, "euxis verify: {}", payload.error().message);
+    if (auto ok = check_bundle(a, *bundle, *key); !ok) {
+        std::println(stderr, "euxis verify: {}", ok.error());
         return to_int(ExitCode::PolicyViolation);
-    }
-    if (!a.artifact_path.empty()) {
-        if (auto ok = check_artifact_digest(*payload, a.artifact_path); !ok) {
-            std::println(stderr, "euxis verify: {}", ok.error());
-            return to_int(ExitCode::PolicyViolation);
-        }
     }
 
     print_verified(a, *key);

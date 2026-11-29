@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.19] - 2026-11-29
+
+### Security
+- **Every GitHub Action is pinned by commit SHA**: the 62 `uses:` references in the workflows and the shipped `euxis-scan` Action named a moving tag (`@v4`) and the Bencher CLI a branch (`@main`), so whoever could move a tag could run code in CI with the job's token. Each now names a full commit SHA with its version in a comment; Bencher moves to v0.6.17. Dependabot keeps them current, now also in `.github/actions/*`, and waits 7 days before proposing any new version (security updates are not delayed)
+- **Workflow tokens are read-only unless a job needs more**: every workflow defaults to `contents: read`, and only the jobs that sign, attest, upload or publish ask for `id-token`, `attestations`, `security-events`, `packages` or `contents: write`. `release.yml` granted all three write scopes to every job, and `cpp.yml` had no permissions block. The reusable scan workflow drops `id-token: write`, which verifying a signature does not need. No checkout keeps its credentials in `.git/config` (`persist-credentials: false`)
+- **The `euxis-scan` Action no longer expands inputs inside its scripts**: `mode`, `target`, the output paths, `fail-on` and `version` were written into `run:` blocks with `${{ }}`, so a crafted input (for example a branch name passed through) could run shell commands in the caller's job. They now reach the scripts as environment variables, as do the Bencher matrix values and the reusable workflow's summary fields. zizmor reports no finding on `.github/` apart from the self-reference fixed next
+- **The container image is signed and carries build provenance**: the release pushed `ghcr.io/sebastienrousseau/euxis` with buildx's own provenance and SBOM but no signature. The docker job now signs the pushed digest with cosign (keyless) and attests it with `actions/attest-build-provenance`, pushed to the registry. Check an image with `cosign verify ghcr.io/sebastienrousseau/euxis:<tag> --certificate-identity-regexp '^https://github\.com/sebastienrousseau/euxis/' --certificate-oidc-issuer https://token.actions.githubusercontent.com` and `gh attestation verify oci://ghcr.io/sebastienrousseau/euxis:<tag> --owner sebastienrousseau`
+- **`euxis verify` checks the keyid**: a bundle signed by the trusted key passed even when its key hint, or the signature's `keyid`, named a different key, so a bundle could claim one signer while being checked against another. Both must now be empty or equal the trusted key's keyid (BLAKE2b-256 of the key); a mismatch is a policy violation (exit 4). `verify_envelope()` in `libs/attest` applies the same rule to signature keyids
+- **Vulnerability reports reach the maintainer**: both security policies sent reporters to `security@euxis.co`, and euxis.co publishes a null MX record (it accepts no mail), so every report bounced. `SECURITY.md` now sends reports to GitHub private vulnerability reporting (enabled on the repository), and `docs/guides/troubleshooting.md` does the same. There is one policy: `.github/SECURITY.md`, which GitHub showed instead of the root file and which listed v0.0.9 as supported, and `security-policy.json`, which nothing read and which named scanners the project does not run, are removed. The policy supports only the latest release, states the 7-day acknowledgement and 30-day assessment targets of the family's standards, and lists the open limitations (no sandbox without nsjail, `deny_all` keeping host networking, the gateway's default bind and token-less WebSocket, `verify` without Sigstore) instead of claiming controls that do not exist
+
+### Added
+- **Governance files and a check that keeps them**: `AGENTS.md` (the repository's rules for coding agents; `.github/copilot-instructions.md` now points to it), `GOVERNANCE.md`, `SUPPORT.md` and `CITATION.cff` (valid CFF 1.2.0), with SPDX headers as the family's standards ask. `scripts/architecture/check_repo_docs.py`, run by Architecture and Quality Gates, fails when a second `SECURITY.md` appears, when the policy does not link private vulnerability reporting, or when a governance file is missing or empty
+- **Workflow lint and OpenSSF Scorecard**: `workflow-lint.yml` runs actionlint 1.7.12 and zizmor 1.32.0 (`--offline`) on every pull request and push to `main`, each installed by exact version and checked against a pinned SHA-256. `scorecard.yml` runs `ossf/scorecard-action` v2.5.0 weekly, on `main` and on branch-protection changes, uploads its SARIF to code scanning and publishes the result to the Scorecard API
+- **Releases verify themselves after publishing**: a final `verify` job runs those two image checks, then downloads every release asset and checks `SHA256SUMS` (its signature and each digest) and each archive's, SBOM's and package's cosign bundle and build provenance. A failure fails the release run
+- **A CycloneDX SBOM for every release archive**: `euxis-<tag>-<target>.cdx.json`, signed and attested like the archive. `scripts/release/build_sbom.py` lists what the build used: each FetchContent checkout with its tag and commit, and the statically linked system libraries with their exact Alpine (`apk info -v`) or Homebrew versions. Test-only dependencies (googletest, benchmark) stay listed as `scope: excluded`. The output is deterministic
+- **`.deb` and `.rpm` packages are attached to releases**: `scripts/release/package-linux.sh` wraps the static musl binary of the tarball as `/usr/bin/euxis`, so the packages declare no dependencies and run on any distribution of their architecture. The job installs the `.deb`, unpacks the `.rpm`, runs both binaries, and signs and attests both packages. Through v0.0.18 the job compiled a separate glibc binary whose packages declared none of the libraries it loads, and threw them away
+- **The Homebrew formula is generated**: `scripts/release/render_formula.py` renders `euxis.rb` from the release's `SHA256SUMS`, the release attaches it, and the `homebrew` job opens a pull request with it on `sebastienrousseau/homebrew-tap` when a `TAP_PUSH_TOKEN` secret is set
+
+### Changed
+- **The README says what ships**: it claimed sixteen-odd compliance frameworks, a Sigstore-signed bundle and measured scan times. It now names what exists (SOC 2 and ISO 27001 readiness checklists, CWE and OWASP Top 10 (2025) tags), says the bundle is signed with a self-signed Ed25519 key in the Sigstore Bundle layout with keyless signing planned, and gives the 45-second, 3-minute and 10-minute figures as the time budgets they are (the forensic budget was given as about 3 minutes). The *No retracted claims* gate now rejects the two retracted phrases. The check that every documented flag parses lands with the CI-contract work in 0.0.20, because `check` does not accept those flags yet
+- **Version**: Bumped to v0.0.19 across CMakeLists.txt, engine, lifecycle, TUI, data configs, man page and docs
+- **The formula in the repository is a render of v0.0.18**: it pointed at v0.0.16 and still declared the brotli, libsodium and openssl@4 dependencies that macOS binaries dropped in v0.0.17. A unit test checks that the checked-in copy is a render, never a hand edit
+- **Nothing under `build/` is tracked**: `.clang-format` moves to the repository root, where `clang-format` and `git clang-format` find it without `--style=file:build/.clang-format` (the Makefile's `cpp-format` follows). `build/.clang-tidy` (an older copy of the root `.clang-tidy`, which is the one clang-tidy reads) and `build/vcpkg.json` / `build/vcpkg-configuration.json` (version 0.0.10; vcpkg reads a manifest only from the source root, so these were never used) are removed, and `.gitignore` ignores all of `build/`
+- **Coverage Floor and Supply Chain Integrity run on pull requests**, so both can be required checks. Coverage ran only after merge, which is how the drop fixed in 271aabc reached `main`. The supply-chain job generates the SBOM on pull requests and signs it on pushes, and its signature check now accepts only this repository's `supply-chain.yml` identity instead of any `https://github.com/` workflow
+- **Releases are published with `gh release`** instead of `softprops/action-gh-release`: one less third-party action holding `contents: write`. Each asset is listed once, from one list that also feeds the notes' Checksums section
+- **The branding signature points at the GitHub repository**: the engine line of `data/config/branding/signature.txt` ends in `https://github.com/sebastienrousseau/euxis` instead of `https://euxis.co`, which downstream PR signature checks (dotfiles `pr-signature.yml`) require. The PR template, `docs/essentials/core-concepts/branding.md`, `docs/user-guide.md` and the docs-branding, gatekeeper and writer agent prompts now show the current `THE ARCHITECT` / `THE ENGINE` footer; they still showed the retired "Designed by / Engineered with" wording and the euxis.co URL
+
+### Fixed
+- **The pre-push hook checks the footer from the signature file**: `scripts/git-hooks/pre-push` accepted a PR body only if it contained the strings `Sebastien Rousseau` and `euxis.co`, so it rejected every PR carrying the new footer and passed one carrying the old footer. It now requires every line of the repository's `data/config/branding/signature.txt` (or the installed `$EUXIS_HOME/config/branding/signature.txt`), lists the missing lines, and fails when neither file exists or the file holds no footer lines (as `check_commit_branding.py` does)
+- **The prepare-commit-msg hook appends the footer once**: it skipped messages containing `Engineered with Euxis`, a string the current footer does not have, so an amend or reword appended the footer a second time. It now skips a message that already holds every line of the signature file
+
 ## [0.0.18] - 2026-11-26
 
 ### Security
@@ -424,7 +455,16 @@ Covers every release after 0.0.9 up to 0.0.17 (v0.0.10 to v0.0.16 were tagged wi
 
 ## Version Comparison Links
 
-[Unreleased]: https://github.com/sebastienrousseau/euxis/compare/v0.0.9...HEAD
+[Unreleased]: https://github.com/sebastienrousseau/euxis/compare/v0.0.19...HEAD
+[0.0.19]: https://github.com/sebastienrousseau/euxis/compare/v0.0.18...v0.0.19
+[0.0.18]: https://github.com/sebastienrousseau/euxis/compare/v0.0.17...v0.0.18
+[0.0.17]: https://github.com/sebastienrousseau/euxis/compare/v0.0.16...v0.0.17
+[0.0.16]: https://github.com/sebastienrousseau/euxis/compare/v0.0.15...v0.0.16
+[0.0.15]: https://github.com/sebastienrousseau/euxis/compare/v0.0.14...v0.0.15
+[0.0.14]: https://github.com/sebastienrousseau/euxis/compare/v0.0.12...v0.0.14
+[0.0.12]: https://github.com/sebastienrousseau/euxis/compare/v0.0.11...v0.0.12
+[0.0.11]: https://github.com/sebastienrousseau/euxis/compare/v0.0.10...v0.0.11
+[0.0.10]: https://github.com/sebastienrousseau/euxis/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/sebastienrousseau/euxis/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/sebastienrousseau/euxis/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/sebastienrousseau/euxis/compare/v0.0.6...v0.0.7

@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau
+# SPDX-License-Identifier: AGPL-3.0-only
+cff-version: 1.2.0
+message: "If you use euxis in your work, please cite it as below."
+title: "euxis"
+abstract: >-
+  A C++23 code security scanner that emits signed evidence packs which
+  can be verified offline.
+type: software
+authors:
+  - family-names: "Rousseau"
+    given-names: "Sebastien"
+repository-code: "https://github.com/sebastienrousseau/euxis"
+url: "https://github.com/sebastienrousseau/euxis"
+license: AGPL-3.0-only
+keywords:
+  - security
+  - static-analysis
+  - sbom
+  - supply-chain
+  - compliance

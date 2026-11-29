@@ -26,12 +26,48 @@ if [[ -z "$pr_body" ]]; then
   exit 0
 fi
 
-if echo "$pr_body" | grep -qF "Sebastien Rousseau" && echo "$pr_body" | grep -qF "euxis.co"; then
+# The footer is whatever signature.txt holds: the repository's copy when
+# there is one, otherwise the installed copy.
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+sig_file=""
+for candidate in \
+  "${repo_root:+${repo_root}/data/config/branding/signature.txt}" \
+  "${EUXIS_HOME:-${HOME}/.euxis}/config/branding/signature.txt"; do
+  if [[ -n "$candidate" && -f "$candidate" ]]; then
+    sig_file="$candidate"
+    break
+  fi
+done
+if [[ -z "$sig_file" ]]; then
+  echo "Euxis: no branding signature file found (data/config/branding/signature.txt or \$EUXIS_HOME/config/branding/signature.txt)." >&2
+  exit 1
+fi
+
+missing=()
+sig_lines=0
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line%"${line##*[![:space:]]}"}"
+  [[ -z "$line" || "$line" == ---* ]] && continue
+  sig_lines=$((sig_lines + 1))
+  grep -qF -- "$line" <<<"$pr_body" || missing+=("$line")
+done <"$sig_file"
+
+# Same rule as scripts/architecture/check_commit_branding.py.
+if [[ "$sig_lines" -eq 0 ]]; then
+  echo "Euxis: branding signature file ${sig_file} is empty after stripping markers." >&2
+  exit 1
+fi
+
+if [[ ${#missing[@]} -eq 0 ]]; then
   exit 0
 fi
 
+{
+  echo "Euxis: PR description is missing branding lines from ${sig_file}:"
+  printf '  %s\n' "${missing[@]}"
+} >&2
 cat >&2 <<'EOF'
-Euxis: PR description is missing the branding signature.
 
 Fix:
   euxis-hooks check-pr

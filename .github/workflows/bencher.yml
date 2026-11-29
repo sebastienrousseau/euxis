@@ -42,8 +42,12 @@ jobs:
       # Surfaced at job level so the conditional `env.BENCHER_API_TOKEN != ''`
       # below sees it. Step-level env is not visible in `if:` expressions.
       BENCHER_API_TOKEN: ${{ secrets.BENCHER_API_TOKEN }}
+      # Read by run: steps from the environment, never expanded into them.
+      BENCH_OS: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install build dependencies
         run: |
@@ -82,13 +86,13 @@ jobs:
           {
             echo "## scan + evidence pipeline benchmarks"
             echo ""
-            echo "Runner: \`${{ matrix.os }}\`  ·  Build: Release + -O3 + LTO"
+            echo "Runner: \`${BENCH_OS}\`  ·  Build: Release + -O3 + LTO"
             echo ""
             echo "See \`artifacts/scan-bench.json\` for the raw Google Benchmark JSON."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload scan-bench JSON
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scan-bench-${{ matrix.os }}
           path: artifacts/scan-bench.json
@@ -101,15 +105,15 @@ jobs:
       # the baseline.
       - name: Setup Bencher CLI
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.BENCHER_API_TOKEN != ''
-        uses: bencherdev/bencher@main
+        uses: bencherdev/bencher@b2484bc6734c8e6da4fad141bd13527a11da3988 # v0.6.17
 
       - name: Push scan-bench results to bencher.dev
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.BENCHER_API_TOKEN != ''
         run: |
           bencher run \
             --project euxis \
-            --branch "${{ github.ref_name }}" \
-            --testbed "${{ matrix.os }}" \
+            --branch "$GITHUB_REF_NAME" \
+            --testbed "${BENCH_OS}" \
             --adapter cpp_google \
             --err \
             --file artifacts/scan-bench.json
@@ -123,8 +127,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       BENCHER_API_TOKEN: ${{ secrets.BENCHER_API_TOKEN }}
+      # Read by run: steps from the environment, never expanded into them.
+      BENCH_OS: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install build dependencies
         run: |
@@ -175,13 +183,13 @@ jobs:
           {
             echo "## agentic-core + ensemble benchmarks"
             echo ""
-            echo "Runner: \`${{ matrix.os }}\`  ·  Build: Release + -O3 + LTO"
+            echo "Runner: \`${BENCH_OS}\`  ·  Build: Release + -O3 + LTO"
             echo ""
             echo "Artifacts: \`agent-bench.json\` + \`ensemble-bench.json\` (raw Google Benchmark JSON)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload agent + ensemble JSON
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agent-bench-${{ matrix.os }}
           path: |
@@ -196,15 +204,15 @@ jobs:
       # the dashboard tracks agentic-core and ensemble independently.
       - name: Setup Bencher CLI
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.BENCHER_API_TOKEN != ''
-        uses: bencherdev/bencher@main
+        uses: bencherdev/bencher@b2484bc6734c8e6da4fad141bd13527a11da3988 # v0.6.17
 
       - name: Push agent-bench results to bencher.dev
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.BENCHER_API_TOKEN != ''
         run: |
           bencher run \
             --project euxis \
-            --branch "${{ github.ref_name }}" \
-            --testbed "${{ matrix.os }}-agent" \
+            --branch "$GITHUB_REF_NAME" \
+            --testbed "${BENCH_OS}-agent" \
             --adapter cpp_google \
             --err \
             --file artifacts/agent-bench.json
@@ -214,8 +222,8 @@ jobs:
         run: |
           bencher run \
             --project euxis \
-            --branch "${{ github.ref_name }}" \
-            --testbed "${{ matrix.os }}-ensemble" \
+            --branch "$GITHUB_REF_NAME" \
+            --testbed "${BENCH_OS}-ensemble" \
             --adapter cpp_google \
             --err \
             --file artifacts/ensemble-bench.json

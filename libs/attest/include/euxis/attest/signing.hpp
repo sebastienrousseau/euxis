@@ -42,7 +42,8 @@ struct SigningError {
 /// in-toto one, decodes the base64 payload, reconstructs the PAE
 /// bytes, and checks every signature against the supplied public key.
 /// Returns success iff *at least one* signature matches — DSSE
-/// explicitly supports multi-signer envelopes.
+/// explicitly supports multi-signer envelopes — and that signature's
+/// keyid is empty or equals derive_keyid(public_key).
 ///
 /// The caller supplies the trust root: never pass a key taken from
 /// the envelope or bundle being verified.
