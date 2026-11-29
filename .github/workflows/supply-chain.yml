@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # The SBOM is generated on pull requests as well, so the job can be a
+  # required check; signing needs the push event's OIDC token.
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -29,9 +32,11 @@ jobs:
           output-file: sbom.spdx.json
 
       - name: Install cosign
+        if: github.event_name != 'pull_request'
         uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
 
       - name: Keyless sign SBOM
+        if: github.event_name != 'pull_request'
         run: |
           cosign sign-blob --yes \
             --output-signature sbom.spdx.sig \
@@ -39,12 +44,13 @@ jobs:
             sbom.spdx.json
 
       - name: Verify keyless signature
+        if: github.event_name != 'pull_request'
         run: |
           cosign verify-blob \
             --certificate sbom.spdx.pem \
             --signature sbom.spdx.sig \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity-regexp "https://github.com/.+" \
+            --certificate-identity-regexp "^https://github\.com/${GITHUB_REPOSITORY}/\.github/workflows/supply-chain\.yml@" \
             sbom.spdx.json
 
       - name: Upload supply chain artifacts

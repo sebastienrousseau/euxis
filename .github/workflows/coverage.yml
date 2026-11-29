@@ -1,19 +1,19 @@
 name: Coverage Floor
 
-# Measures gcovr line coverage on every push to main and fails when
-# the project drops below the documented floor. The current floor is
-# 79% (measured 2026-06-22 — see issue #42 status update). The
-# aspirational target on issue #42 is ≥98%; the floor enforces that
-# coverage can only go UP from where it is today while the
-# integration-test backfill closes the gap.
+# Measures gcovr line coverage and fails when the project drops below
+# the documented floor. The current floor is 79% (measured 2026-06-22,
+# see issue #42 status update). The aspirational target on issue #42 is
+# ≥98%; the floor enforces that coverage can only go UP from where it is
+# today while the integration-test backfill closes the gap.
 #
-# Cost: one ~20 min run per merged PR on main. Skipped on PRs to
-# keep the open-PR feedback loop fast — cpp.yml's existing tests are
-# the per-PR safety net.
+# Runs on pull requests too (about 20 minutes) so it can be a required
+# check: through v0.0.18 it ran only after merge, and a drop below the
+# floor was found on main (271aabc).
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
   schedule:
     # Weekly safety net — if a coverage build runs into a transient
