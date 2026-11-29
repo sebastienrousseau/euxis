@@ -10,7 +10,8 @@
 Components are what the build used, not what CMakeLists.txt asks for:
 each FetchContent checkout under <build-dir>/_deps/*-src (tag or commit,
 origin URL) and, from --packages, the system libraries linked statically
-(`apk info -v` lines on Alpine, `brew list --versions` lines on macOS).
+(first fields of `apk list --installed` on Alpine, `brew list --versions`
+lines on macOS).
 Test-only dependencies stay listed with scope "excluded". The output is
 deterministic: the serial number derives from the archive digest and the
 timestamp from SOURCE_DATE_EPOCH or the commit time.
@@ -54,7 +55,7 @@ def parse_system_packages(text: str, fmt: str) -> list[tuple[str, str]]:
         if fmt == "apk":
             match = APK_LINE.match(line)
             if not match:
-                raise SbomError(f"not an `apk info -v` line: {line!r}")
+                raise SbomError(f"not an Alpine <name>-<version>-r<n> line: {line!r}")
             pairs.append((match.group(1), match.group(2)))
         else:
             parts = line.split()
