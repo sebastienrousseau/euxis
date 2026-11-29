@@ -24,8 +24,8 @@ cat ~/.euxis/config/branding/signature.txt
 **Standard Signature:**
 ```
 ---
-Designed by Sebastien Rousseau — https://sebastienrousseau.com
-Engineered with Euxis — Enterprise Unified Execution Intelligence System — https://euxis.co
+THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com
+THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis
 ```
 
 ## Branding Components
