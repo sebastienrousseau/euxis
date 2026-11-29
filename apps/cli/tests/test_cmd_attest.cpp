@@ -366,6 +366,31 @@ TEST_F(AttestCmdTest, VerifyForgedBundleIsRejected) {
     EXPECT_EQ(trusted_rc, to_int(ExitCode::PolicyViolation));
 }
 
+TEST_F(AttestCmdTest, VerifyBundleHintForAnotherKeyIsPolicyViolation) {
+    capture_stdout([&]() { return sign_with_keygen(key_basename, bundle_path); });
+    auto pub_path = fs::path{key_basename.string() + ".pub"};
+
+    // Same valid signature, but the bundle says another key signed it.
+    nlohmann::json j;
+    {
+        std::ifstream in{bundle_path};
+        in >> j;
+    }
+    j["verificationMaterial"]["publicKey"]["hint"] = std::string(64, 'f');
+    {
+        std::ofstream out{bundle_path, std::ios::trunc};
+        out << j.dump();
+    }
+
+    int rc = 0;
+    auto err = capture_cerr([&]() {
+        rc = cmd_verify_attest(ctx, {bundle_path.string(), "--key=" + pub_path.string()});
+        return rc;
+    });
+    EXPECT_EQ(rc, to_int(ExitCode::PolicyViolation));
+    EXPECT_NE(err.find("keyid"), std::string::npos);
+}
+
 TEST_F(AttestCmdTest, VerifyArtifactMatchingSubjectSucceeds) {
     capture_stdout([&]() { return sign_with_keygen(key_basename, bundle_path); });
     auto pub_path = fs::path{key_basename.string() + ".pub"};

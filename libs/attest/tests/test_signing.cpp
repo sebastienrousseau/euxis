@@ -56,6 +56,27 @@ TEST(Signing, VerifyFailsWithWrongKey) {
     EXPECT_FALSE(verified.has_value());
 }
 
+// The keyid is an unauthenticated hint, but a hint naming another key
+// means the envelope claims a different signer than the one trusted:
+// reject it rather than accept a signature under a mislabelled key.
+TEST(Signing, VerifyRejectsKeyidOfAnotherKey) {
+    auto kp = euxis::crypto::generate_keypair();
+    auto other = euxis::crypto::generate_keypair();
+    auto env = sign_statement(make_test_statement(), kp.secret_key, derive_keyid(other.public_key));
+    ASSERT_TRUE(env.has_value());
+    auto verified = verify_envelope(*env, kp.public_key);
+    ASSERT_FALSE(verified.has_value());
+    EXPECT_NE(verified.error().message.find("keyid"), std::string::npos);
+}
+
+// DSSE makes keyid optional; an empty one names no key and is accepted.
+TEST(Signing, VerifyAcceptsEmptyKeyid) {
+    auto kp = euxis::crypto::generate_keypair();
+    auto env = sign_statement(make_test_statement(), kp.secret_key, "");
+    ASSERT_TRUE(env.has_value());
+    EXPECT_TRUE(verify_envelope(*env, kp.public_key).has_value());
+}
+
 TEST(Signing, VerifyRejectsNonInTotoPayloadType) {
     // A validly signed envelope whose payloadType is not in-toto must
     // not verify: the signature would otherwise vouch for a payload the

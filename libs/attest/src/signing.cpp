@@ -52,10 +52,11 @@ auto fail(std::string message) -> std::unexpected<SigningError> {
     return std::unexpected(SigningError{.message = std::move(message)});
 }
 
-// True iff any signature in the envelope is a valid Ed25519 signature
-// over `message` by `public_key`. Malformed signatures are skipped.
-auto any_signature_matches(const Envelope& envelope, std::span<const std::byte> message,
-                           std::span<const std::byte, 32> public_key) -> bool {
+// The first signature in the envelope that is a valid Ed25519 signature
+// over `message` by `public_key`, or nullptr. Malformed signatures are
+// skipped.
+auto matching_signature(const Envelope& envelope, std::span<const std::byte> message,
+                        std::span<const std::byte, 32> public_key) -> const Signature* {
     for (const auto& sig : envelope.signatures) {
         auto sig_dec = base64_decode(sig.sig);
         if (!sig_dec || sig_dec->size() != 64)
@@ -63,9 +64,9 @@ auto any_signature_matches(const Envelope& envelope, std::span<const std::byte> 
         std::array<std::byte, 64> sig_arr{};
         std::memcpy(sig_arr.data(), sig_dec->data(), sig_arr.size());
         if (euxis::crypto::verify(public_key, message, sig_arr))
-            return true;
+            return &sig;
     }
-    return false;
+    return nullptr;
 }
 
 }  // namespace
@@ -88,8 +89,14 @@ auto verify_envelope(const Envelope& envelope, std::span<const std::byte, 32> pu
     const auto pae_bytes =
         pae(envelope.payload_type, std::span<const std::byte>(payload->data(), payload->size()));
     const auto message = std::as_bytes(std::span(pae_bytes));
-    if (!any_signature_matches(envelope, message, public_key)) {
+    const Signature* match = matching_signature(envelope, message, public_key);
+    if (match == nullptr) {
         return fail("No valid signature found for the supplied public key");
+    }
+    // keyid is optional and unauthenticated; one that names another key
+    // claims a different signer than the trusted one.
+    if (const auto want = derive_keyid(public_key); !match->keyid.empty() && match->keyid != want) {
+        return fail("signature keyid " + match->keyid + " is not the trusted key's keyid " + want);
     }
     return std::string{reinterpret_cast<const char*>(payload->data()), payload->size()};
 }
