@@ -34,7 +34,7 @@ using euxis::cli::i18n::tr;
 
 namespace {
 
-constexpr auto kVersion = "v0.0.18";
+constexpr auto kVersion = "v0.0.19";
 
 } // namespace
 

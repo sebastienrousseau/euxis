@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.19] - 2026-11-29
+
 ### Security
 - **Every GitHub Action is pinned by commit SHA**: the 62 `uses:` references in the workflows and the shipped `euxis-scan` Action named a moving tag (`@v4`) and the Bencher CLI a branch (`@main`), so whoever could move a tag could run code in CI with the job's token. Each now names a full commit SHA with its version in a comment; Bencher moves to v0.6.17. Dependabot keeps them current, now also in `.github/actions/*`, and waits 7 days before proposing any new version (security updates are not delayed)
 - **Workflow tokens are read-only unless a job needs more**: every workflow defaults to `contents: read`, and only the jobs that sign, attest, upload or publish ask for `id-token`, `attestations`, `security-events`, `packages` or `contents: write`. `release.yml` granted all three write scopes to every job, and `cpp.yml` had no permissions block. The reusable scan workflow drops `id-token: write`, which verifying a signature does not need. No checkout keeps its credentials in `.git/config` (`persist-credentials: false`)
@@ -25,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **The README says what ships**: it claimed sixteen-odd compliance frameworks, a Sigstore-signed bundle and measured scan times. It now names what exists (SOC 2 and ISO 27001 readiness checklists, CWE and OWASP Top 10 (2025) tags), says the bundle is signed with a self-signed Ed25519 key in the Sigstore Bundle layout with keyless signing planned, and gives the 45-second, 3-minute and 10-minute figures as the time budgets they are (the forensic budget was given as about 3 minutes). The *No retracted claims* gate now rejects the two retracted phrases. The check that every documented flag parses lands with the CI-contract work in 0.0.20, because `check` does not accept those flags yet
+- **Version**: Bumped to v0.0.19 across CMakeLists.txt, engine, lifecycle, TUI, data configs, man page and docs
 - **The formula in the repository is a render of v0.0.18**: it pointed at v0.0.16 and still declared the brotli, libsodium and openssl@4 dependencies that macOS binaries dropped in v0.0.17. A unit test checks that the checked-in copy is a render, never a hand edit
 - **Nothing under `build/` is tracked**: `.clang-format` moves to the repository root, where `clang-format` and `git clang-format` find it without `--style=file:build/.clang-format` (the Makefile's `cpp-format` follows). `build/.clang-tidy` (an older copy of the root `.clang-tidy`, which is the one clang-tidy reads) and `build/vcpkg.json` / `build/vcpkg-configuration.json` (version 0.0.10; vcpkg reads a manifest only from the source root, so these were never used) are removed, and `.gitignore` ignores all of `build/`
 - **Coverage Floor and Supply Chain Integrity run on pull requests**, so both can be required checks. Coverage ran only after merge, which is how the drop fixed in 271aabc reached `main`. The supply-chain job generates the SBOM on pull requests and signs it on pushes, and its signature check now accepts only this repository's `supply-chain.yml` identity instead of any `https://github.com/` workflow
@@ -452,7 +455,16 @@ Covers every release after 0.0.9 up to 0.0.17 (v0.0.10 to v0.0.16 were tagged wi
 
 ## Version Comparison Links
 
-[Unreleased]: https://github.com/sebastienrousseau/euxis/compare/v0.0.9...HEAD
+[Unreleased]: https://github.com/sebastienrousseau/euxis/compare/v0.0.19...HEAD
+[0.0.19]: https://github.com/sebastienrousseau/euxis/compare/v0.0.18...v0.0.19
+[0.0.18]: https://github.com/sebastienrousseau/euxis/compare/v0.0.17...v0.0.18
+[0.0.17]: https://github.com/sebastienrousseau/euxis/compare/v0.0.16...v0.0.17
+[0.0.16]: https://github.com/sebastienrousseau/euxis/compare/v0.0.15...v0.0.16
+[0.0.15]: https://github.com/sebastienrousseau/euxis/compare/v0.0.14...v0.0.15
+[0.0.14]: https://github.com/sebastienrousseau/euxis/compare/v0.0.12...v0.0.14
+[0.0.12]: https://github.com/sebastienrousseau/euxis/compare/v0.0.11...v0.0.12
+[0.0.11]: https://github.com/sebastienrousseau/euxis/compare/v0.0.10...v0.0.11
+[0.0.10]: https://github.com/sebastienrousseau/euxis/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/sebastienrousseau/euxis/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/sebastienrousseau/euxis/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/sebastienrousseau/euxis/compare/v0.0.6...v0.0.7
