@@ -26,12 +26,40 @@ if [[ -z "$pr_body" ]]; then
   exit 0
 fi
 
-if echo "$pr_body" | grep -qF "Sebastien Rousseau" && echo "$pr_body" | grep -qF "euxis.co"; then
+# The footer is whatever signature.txt holds: the repository's copy when
+# there is one, otherwise the installed copy.
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+sig_file=""
+for candidate in \
+  "${repo_root:+${repo_root}/data/config/branding/signature.txt}" \
+  "${EUXIS_HOME:-${HOME}/.euxis}/config/branding/signature.txt"; do
+  if [[ -n "$candidate" && -f "$candidate" ]]; then
+    sig_file="$candidate"
+    break
+  fi
+done
+if [[ -z "$sig_file" ]]; then
+  echo "Euxis: no branding signature file found (data/config/branding/signature.txt or \$EUXIS_HOME/config/branding/signature.txt)." >&2
+  exit 1
+fi
+
+missing=()
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line%"${line##*[![:space:]]}"}"
+  [[ -z "$line" || "$line" == ---* ]] && continue
+  grep -qF -- "$line" <<<"$pr_body" || missing+=("$line")
+done <"$sig_file"
+
+if [[ ${#missing[@]} -eq 0 ]]; then
   exit 0
 fi
 
+{
+  echo "Euxis: PR description is missing branding lines from ${sig_file}:"
+  printf '  %s\n' "${missing[@]}"
+} >&2
 cat >&2 <<'EOF'
-Euxis: PR description is missing the branding signature.
 
 Fix:
   euxis-hooks check-pr
