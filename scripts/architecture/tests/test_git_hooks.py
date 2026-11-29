@@ -106,6 +106,16 @@ class PrePushTest(_TempDir):
         bad = self.run_hook("x\n", EUXIS_HOME=str(euxis_home))
         self.assertEqual(bad.returncode, 1)
 
+    def test_empty_signature_file_fails(self) -> None:
+        # Matches check_commit_branding.py: a file with only markers or
+        # blank lines is an error, not "nothing to check".
+        sig = self.repo / "data" / "config" / "branding" / "signature.txt"
+        sig.parent.mkdir(parents=True)
+        sig.write_text("---\n\n   \n", encoding="utf-8")
+        result = self.run_hook(f"x\n{FOOTER}")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("empty", result.stderr)
+
     def test_missing_signature_file_fails(self) -> None:
         result = self.run_hook(f"x\n{FOOTER}")
         self.assertEqual(result.returncode, 1)
