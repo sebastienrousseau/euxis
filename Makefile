@@ -41,7 +41,7 @@ cpp-bench: cpp-build
 	fi
 
 cpp-format:
-	find . -name '*.cpp' -o -name '*.hpp' | grep -v build/ | xargs clang-format -i --style=file:build/.clang-format
+	find . -name '*.cpp' -o -name '*.hpp' | grep -v build/ | xargs clang-format -i --style=file
 
 cpp-clang-tidy: cpp-configure
 	find apps/ libs/ -name '*.cpp' | grep -v build/ | xargs -P4 clang-tidy -p build/cmake-build

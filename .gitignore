@@ -5,8 +5,8 @@
 # --- Build Artifacts ---
 cmake-build/
 cmake-build-*/
-build/cmake-build/
-build/out/
+# Build output only: nothing under build/ is tracked.
+build/
 coverage-report/
 *.o
 *.a
