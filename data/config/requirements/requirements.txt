@@ -28,7 +28,7 @@ PyJWT==2.15.1
 # Transitive floors: no version with a published advisory may resolve.
 # requests (via tiktoken), anyio (via httpx/fastapi), certifi and idna
 # (via httpx/requests).
-requests>=2.33.0
+requests>=2.34.2
 anyio>=4.16.0
 certifi>=2026.11.20
 idna>=3.20
