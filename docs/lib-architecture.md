@@ -53,7 +53,7 @@ The macro takes three sections — `SOURCES`, `DEPS`, `TEST_SOURCES` — and pro
 | `sbom` | CycloneDX 1.6, SPDX 3.0.1, OpenVEX emission |
 | `sca` | Cargo.lock and package-lock.json parsers feeding the SBOM stack |
 | `slopsquatting` | Typosquat / package-name confusion guard (Spracklen USENIX 2025) |
-| `attest` | DSSE signing, in-toto statements, SLSA, Sigstore signed evidence bundles |
+| `attest` | DSSE signing (Ed25519), in-toto statements, SLSA, evidence bundles in the Sigstore Bundle layout |
 
 ### Foundation primitives (7 libs)
 

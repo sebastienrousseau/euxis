@@ -63,7 +63,7 @@ The system is layered top-down with strict downward dependencies — no upward c
 
 `libs/scan` is the OpenGrep-compatible rule-pack ingester and engine. `libs/cpg` builds the code-property graph (AST + CFG + DDG triad) on top of `libs/parse` (tree-sitter for C, C++, Rust, Go, Python, JavaScript, TypeScript, Java). `libs/taint` runs forward data-flow propagation on the CPG; `libs/reach` does reachability analysis for the audit phase.
 
-`libs/security` carries the canonical `Finding` type, SARIF taxa, severity / confidence enums, and the `EnsembleVote` shape the ensemble runner attaches. `libs/sbom` emits CycloneDX 1.6, SPDX 3.0.1, and OpenVEX. `libs/sca` parses Cargo.lock and package-lock.json and feeds the SBOM stack. `libs/slopsquatting` is the typosquat guard (Spracklen USENIX 2025). `libs/attest` carries Sigstore-signed in-toto / DSSE / SLSA evidence-bundle emission.
+`libs/security` carries the canonical `Finding` type, SARIF taxa, severity / confidence enums, and the `EnsembleVote` shape the ensemble runner attaches. `libs/sbom` emits CycloneDX 1.6, SPDX 3.0.1, and OpenVEX. `libs/sca` parses Cargo.lock and package-lock.json and feeds the SBOM stack. `libs/slopsquatting` is the typosquat guard (Spracklen USENIX 2025). `libs/attest` carries in-toto / DSSE / SLSA evidence-bundle emission, Ed25519-signed in the Sigstore Bundle layout (keyless Sigstore signing planned).
 
 ## Foundation stack at a glance
 

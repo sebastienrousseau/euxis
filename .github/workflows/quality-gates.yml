@@ -66,6 +66,11 @@ jobs:
             # measured (the 45 s / 3 min / 10 min figures are budgets).
             "fourteen other frameworks"
             "under three minutes"
+
+            # Evidence packs are Ed25519-signed in the Sigstore Bundle
+            # layout, without Fulcio or Rekor (keyless signing is WP-M3.1);
+            # retracted from the README, architecture docs and blog posts.
+            "Sigstore-signed"
           )
 
           fail=0
