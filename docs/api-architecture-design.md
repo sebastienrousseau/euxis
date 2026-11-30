@@ -1197,9 +1197,8 @@ info:
     tracking, persistent memory management, and enterprise authentication.
 
   contact:
-    name: Euxis API Support
-    url: https://euxis.co/support
-    email: api@euxis.co
+    name: euxis maintainers
+    url: https://github.com/sebastienrousseau/euxis/issues
   license:
     name: Proprietary
     url: https://euxis.co/license

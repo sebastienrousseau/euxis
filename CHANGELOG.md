@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Conduct reports have a working channel**: `CODE_OF_CONDUCT.md` sent them to `security@euxis.co`, which cannot receive mail. Reports now go through GitHub: **Report content → Report to repository admins** on the comment, issue, pull request or discussion, or GitHub's abuse form for anything else or a report about the maintainer. There is no email address for conduct reports. The API design document's example contact moves from `api@euxis.co` to the issue tracker
+
 ## [0.0.19] - 2026-11-29
 
 ### Security
@@ -26,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Homebrew formula is generated**: `scripts/release/render_formula.py` renders `euxis.rb` from the release's `SHA256SUMS`, the release attaches it, and the `homebrew` job opens a pull request with it on `sebastienrousseau/homebrew-tap` when a `TAP_PUSH_TOKEN` secret is set
 
 ### Changed
-- **The README says what ships**: it claimed sixteen-odd compliance frameworks, a Sigstore-signed bundle and measured scan times. It now names what exists (SOC 2 and ISO 27001 readiness checklists, CWE and OWASP Top 10 (2025) tags), says the bundle is signed with a self-signed Ed25519 key in the Sigstore Bundle layout with keyless signing planned, and gives the 45-second, 3-minute and 10-minute figures as the time budgets they are (the forensic budget was given as about 3 minutes). The *No retracted claims* gate now rejects the two retracted phrases. The check that every documented flag parses lands with the CI-contract work in 0.0.20, because `check` does not accept those flags yet
+- **The README says what ships**: it claimed sixteen-odd compliance frameworks, a Sigstore-signed bundle and measured scan times. It now names what exists (SOC 2 and ISO 27001 readiness checklists, CWE and OWASP Top 10 (2025) tags), says the bundle is signed with a self-signed Ed25519 key in the Sigstore Bundle layout with keyless signing planned, and gives the 45-second, 3-minute and 10-minute figures as the time budgets they are (the forensic budget was given as about 3 minutes). The *No retracted claims* gate now rejects the two retracted phrases. The check that every documented flag parses lands with the CI-contract work in 0.0.20, because `check` does not accept those flags yet <!-- lint-retracted-ok -->
 - **One cosign everywhere, v3.1.4**: `sigstore/cosign-installer` v4 installs cosign v3 unless told otherwise, and the release jobs pinned v2.4.1 while publish and the supply-chain job took the default, so a bundle signed by one would have been checked by the other. Every install now pins v3.1.4, which signs Sigstore v0.3 bundles and still verifies the bundles of earlier releases. The supply-chain job signs its SBOM into a bundle (`sbom.spdx.cosign.bundle`), which cosign v3 requires, instead of a separate signature and certificate
 - **Dependency updates**: actions `upload-artifact` 7.0.2, `attest-build-provenance` 4.2.2 (now a wrapper over `actions/attest`, same inputs), `cosign-installer` 4.1.3, `scorecard-action` 2.6.0 and `sbom-action` 0.24.3, in the workflows and the shipped Action; the reusable scan workflow's Action pin moves to the v0.0.19 merge; Python lower bounds `requests` 2.34.2, `anyio` 4.16.0, `certifi` 2026.11.20, `idna` 3.20 and `pyyaml` 6.0.4
 - **Version**: Bumped to v0.0.19 across CMakeLists.txt, engine, lifecycle, TUI, data configs, man page and docs
