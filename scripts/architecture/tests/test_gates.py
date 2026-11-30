@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Unit tests for the architecture-quality gate scripts.
 
 These tests run via plain `python3 -m unittest` so they need no extra

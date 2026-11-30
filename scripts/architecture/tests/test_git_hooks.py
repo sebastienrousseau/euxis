@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Tests for the branding git hooks in scripts/git-hooks/.
 
 Both hooks must take the footer from data/config/branding/signature.txt

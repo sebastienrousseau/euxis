@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Tests for scripts/architecture/check_repo_docs.py."""
 from __future__ import annotations
 
@@ -63,6 +63,30 @@ class RepoDocs(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("cff-version", result.stderr)
 
+
+    def test_other_licence_identifier_fails(self) -> None:
+        files = {**GOOD, "lib/a.cpp": "// SPDX-License-Identifier: AGPL-3.0-or-later\n"}
+        result = run(self.make(files))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lib/a.cpp", result.stderr)
+
+    def test_manifest_licence_must_match(self) -> None:
+        files = {**GOOD, "pkg/Cargo.toml": 'license = "AGPL-3.0-or-later"\n'}
+        result = run(self.make(files))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("pkg/Cargo.toml", result.stderr)
+
+    def test_project_licence_passes(self) -> None:
+        files = {**GOOD, "lib/a.cpp": "// SPDX-License-Identifier: AGPL-3.0-only\n",
+                 "pkg/Cargo.toml": 'license = "AGPL-3.0-only"\n'}
+        result = run(self.make(files))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_dead_contact_domain_fails(self) -> None:
+        files = {**GOOD, "CODE_OF_CONDUCT.md": "Report to [x](mailto:security@euxis.co).\n"}
+        result = run(self.make(files))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("CODE_OF_CONDUCT.md", result.stderr)
 
 if __name__ == "__main__":
     unittest.main()

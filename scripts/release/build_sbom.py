@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Write a CycloneDX 1.6 SBOM for one release archive.
 
     build_sbom.py --build-dir cmake-build --version v0.0.19 \\

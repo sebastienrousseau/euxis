@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Release preflight: block a tag that breaks the standards' release invariants.
 
     preflight.py <tag> [--remote] [--verify-signature] [--legacy]

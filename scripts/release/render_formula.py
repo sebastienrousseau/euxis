@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Render the Homebrew formula for a release from its SHA256SUMS.
 
     render_formula.py <tag> <SHA256SUMS> > euxis.rb

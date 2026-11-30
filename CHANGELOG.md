@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **One licence declaration: AGPL-3.0-only**: 52 files under `scripts/`, `docs/` and `.github/`, the SDK doc crate's `Cargo.toml` and the package template's `pyproject.toml` declared `AGPL-3.0-or-later`, while the shipped code in `libs/` and `apps/`, the README, the Homebrew formula and the released packages declared `AGPL-3.0-only`. Every file now declares `AGPL-3.0-only`. `scripts/architecture/check_repo_docs.py` fails on any other `SPDX-License-Identifier` or package-manifest licence, and on any `@euxis.co` address
+
 ### Fixed
 - **Conduct reports have a working channel**: `CODE_OF_CONDUCT.md` sent them to `security@euxis.co`, which cannot receive mail. Reports now go through GitHub: **Report content → Report to repository admins** on the comment, issue, pull request or discussion, or GitHub's abuse form for anything else or a report about the maintainer. There is no email address for conduct reports. The API design document's example contact moves from `api@euxis.co` to the issue tracker
 

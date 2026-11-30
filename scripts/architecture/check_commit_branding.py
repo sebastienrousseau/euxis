@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Verify the branding footer (Gate 5f) is present on the tip commit.
 
 Mirrors the `branding-check.yml` job logic but as a standalone CLI so

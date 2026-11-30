@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Compose GitHub release notes in the standards' section order.
 
     compose_notes.py <tag> --sums <file> [--highlights <file>]

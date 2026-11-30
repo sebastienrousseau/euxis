@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Refuse PRs that re-introduce the legacy directories enumerated in
 docs/architecture/legacy-cleanup-2026.md.
 

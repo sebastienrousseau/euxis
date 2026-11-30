@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Unit tests for scripts/release/build_sbom.py."""
 from __future__ import annotations
 
