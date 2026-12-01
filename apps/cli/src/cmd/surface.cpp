@@ -2,7 +2,9 @@
 
 #include "euxis/cli/cmd/fleet.hpp"
 #include "euxis/cli/config_loader.hpp"
+#include "euxis/cli/exit_codes.hpp"
 #include "euxis/cli/i18n.hpp"
+#include "euxis/cli/surface_args.hpp"
 #include "euxis/cli/terminal.hpp"
 #include "euxis/sbom/openvex.hpp"
 #include "euxis/sca/scanner.hpp"
@@ -13,11 +15,13 @@
 
 #include <algorithm>
 #include <array>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <print>
 #include <string_view>
+#include <utility>
 
 using euxis::cli::i18n::tr;
 
@@ -26,45 +30,6 @@ namespace {
 
 namespace fs = std::filesystem;
 namespace term = terminal;
-
-/// Parse common flags shared by check/triage/review.
-/// Extracts target (first non-flag positional) and passthrough flags.
-struct ParsedArgs {
-    std::string target;
-    std::vector<std::string> passthrough;
-};
-
-// Flags forwarded to the playbook verbatim, without a value.
-constexpr std::array<std::string_view, 4> kPassthroughSwitches{"--ci", "--json", "--fix",
-                                                               "--run-verifiers"};
-
-auto parse_common(const std::vector<std::string>& args,
-                  const std::vector<std::string>& skip_flags = {}) -> ParsedArgs {
-    ParsedArgs result;
-    auto& out = result.passthrough;
-    for (size_t i = 0; i < args.size(); ++i) {
-        const auto& a = args[i];
-        // Mode-like flags are handled by the caller.
-        if (std::ranges::find(skip_flags, a) != skip_flags.end())
-            continue;
-        const bool has_next = i + 1 < args.size();
-        if (std::ranges::find(kPassthroughSwitches, a) != kPassthroughSwitches.end()) {
-            out.push_back(a);
-        } else if (a == "--help" || a == "-h") {
-            out.push_back("--help");  // handled per command
-        } else if (a == "--policy") {
-            out.push_back(a);
-            if (has_next && !args[i + 1].starts_with("--"))
-                out.push_back(args[++i]);
-        } else if (a == "--format" && has_next) {
-            out.push_back(a);
-            out.push_back(args[++i]);
-        } else if (!a.starts_with("--") && result.target.empty()) {
-            result.target = a;
-        }
-    }
-    return result;
-}
 
 /// Build playbook args: verify-everything [target] --mode <mode> [passthrough...]
 auto build_playbook_args(const std::string& mode,
@@ -145,20 +110,14 @@ int cmd_check(Context& ctx, const std::vector<std::string>& args) {
         }
     }
 
-    std::string mode = "standard";
-    bool enrich = false;
-    for (const auto& a : args) {
-        if (a == "--triage")   mode = "flash";
-        if (a == "--standard") mode = "standard";
-        if (a == "--forensic") mode = "forensic";
-        if (a == "--enrich")   enrich = true;
-    }
-
+    const auto [mode, enrich] = check_mode(args);
     auto parsed = parse_common(args, {"--triage", "--standard", "--forensic", "--enrich"});
+    if (!parsed)
+        return usage_error("check", parsed.error());
     if (enrich) {
-        run_enrichment(parsed.target);
+        run_enrichment(parsed->target);
     }
-    auto pb_args = build_playbook_args(mode, parsed.target, parsed.passthrough);
+    auto pb_args = build_playbook_args(mode, parsed->target, parsed->passthrough);
     return cmd_playbook(ctx, pb_args);
 }
 
@@ -183,7 +142,9 @@ int cmd_triage(Context& ctx, const std::vector<std::string>& args) {
     }
 
     auto parsed = parse_common(args);
-    auto pb_args = build_playbook_args("flash", parsed.target, parsed.passthrough);
+    if (!parsed)
+        return usage_error("triage", parsed.error());
+    auto pb_args = build_playbook_args("flash", parsed->target, parsed->passthrough);
     return cmd_playbook(ctx, pb_args);
 }
 
@@ -214,7 +175,9 @@ int cmd_review(Context& ctx, const std::vector<std::string>& args) {
     }
 
     auto parsed = parse_common(args, {"--forensic"});
-    auto pb_args = build_playbook_args(mode, parsed.target, parsed.passthrough);
+    if (!parsed)
+        return usage_error("review", parsed.error());
+    auto pb_args = build_playbook_args(mode, parsed->target, parsed->passthrough);
     return cmd_playbook(ctx, pb_args);
 }
 
@@ -235,22 +198,22 @@ int cmd_compare(Context& ctx, const std::vector<std::string>& args) {
     }
 
     auto parsed = parse_common(args);
-
-    if (parsed.target.empty()) {
+    if (!parsed)
+        return usage_error("compare", parsed.error());
+    if (parsed->target.empty()) {
         std::cerr << tr("Error: compare requires an explicit target.") << "\n\n"
                   << tr("Usage:") << "  euxis compare <target>\n\n"
                   << tr("Examples:") << "\n"
                   << "  euxis compare .\n"
                   << "  euxis compare /path/to/repo\n"
                   << "  euxis compare https://github.com/org/repo\n";
-        return 2;
+        return to_int(ExitCode::Usage);
     }
 
     // Build playbook --compare args, preserving target for future use
-    std::vector<std::string> pb_args = {"verify-everything"};
-    if (!parsed.target.empty()) pb_args.push_back(parsed.target);
-    pb_args.push_back("--compare");
-    for (const auto& p : parsed.passthrough) pb_args.push_back(p);
+    std::vector<std::string> pb_args = {"verify-everything", parsed->target, "--compare"};
+    for (const auto& p : parsed->passthrough)
+        pb_args.push_back(p);
 
     return cmd_playbook(ctx, pb_args);
 }

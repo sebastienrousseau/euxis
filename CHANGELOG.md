@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Exit codes follow the documented contract** (**Breaking**): `check`, `triage` and `review` returned 0, 1 for every non-passing verdict (including policy violations), and 2 for both "no evidence" and usage errors, against the codes `docs/reference/exit-codes.md` documents. They now return 0 trusted, 1 infrastructure error (no evidence), 2 advisory (`CAUTION`), 3 blocking (failing evidence, `BLOCKED`, a verdict rejected at `--human-approve`), 4 policy violation, 5 partial result after a timeout, and 64 for usage errors; the `--ci` artifact's `exit_code` matches. The mapping is one function, `verdict_exit_code()`, with a test per row. Migration notes in the new `DEPRECATIONS.md`
+- **Unknown flags are usage errors** (**Breaking**): `check`, `triage`, `review` and `compare` silently dropped flags they did not know and any second positional argument, so a misspelled or not-yet-implemented flag (`--fail-on`, `--sarif`) ran a scan without it. Both now exit 64 with a message, as does `--format` without a value. The man pages list the new codes
 - **One licence declaration: AGPL-3.0-only**: 52 files under `scripts/`, `docs/` and `.github/`, the SDK doc crate's `Cargo.toml` and the package template's `pyproject.toml` declared `AGPL-3.0-or-later`, while the shipped code in `libs/` and `apps/`, the README, the Homebrew formula and the released packages declared `AGPL-3.0-only`. Every file now declares `AGPL-3.0-only`. `scripts/architecture/check_repo_docs.py` fails on any other `SPDX-License-Identifier` or package-manifest licence, and on any `@euxis.co` address
 
 ### Fixed

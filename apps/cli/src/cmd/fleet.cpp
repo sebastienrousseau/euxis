@@ -7,12 +7,13 @@
 #include "euxis/cli/i18n.hpp"
 #include "euxis/cli/playbook_verify.hpp"
 #include "euxis/cli/process.hpp"
-#include "euxis/cli/provider_status.hpp"
 #include "euxis/cli/provider_executor.hpp"
 #include "euxis/cli/provider_router.hpp"
+#include "euxis/cli/provider_status.hpp"
 #include "euxis/cli/registry_client.hpp"
 #include "euxis/cli/session.hpp"
 #include "euxis/cli/terminal.hpp"
+#include "euxis/cli/verdict_exit.hpp"
 #include "euxis/runtime/config.hpp"
 
 #include <algorithm>
@@ -1219,7 +1220,7 @@ auto verify_claims(std::vector<AgentEvidence>& evidence_log, int timeout_s, bool
 int cmd_playbook(Context& ctx, const std::vector<std::string>& args) {
     if (args.empty()) {
         std::cerr << tr("Usage: euxis playbook <manifest.json> [goal] [--mode flash|standard|forensic] [--ci] [--stats] [--compare] [--check-baseline]") << "\n";
-        return 2;
+        return to_int(ExitCode::Usage);
     }
 
     // Fast exit: --stats mode
@@ -1265,7 +1266,7 @@ int cmd_playbook(Context& ctx, const std::vector<std::string>& args) {
         if (compare_manifest.empty()) {
             std::cerr << tr("Error: --compare requires a manifest name.") << "\n";
             std::cerr << tr("Usage: euxis playbook <manifest> --compare") << "\n";
-            return 2;
+            return to_int(ExitCode::Usage);
         }
 
         std::ostream& out = std::cerr;  // Compare output always to stderr
@@ -1283,7 +1284,7 @@ int cmd_playbook(Context& ctx, const std::vector<std::string>& args) {
         flash_args.push_back("flash");
         int flash_rc = cmd_playbook(ctx, flash_args);
 
-        if (flash_rc == 2) {
+        if (flash_rc == to_int(ExitCode::InfraError) || flash_rc == to_int(ExitCode::Usage)) {
             std::cerr << term::red("Error: Flash run failed to produce an artifact. Aborting comparison.") << "\n";
             return 2;
         }
@@ -1295,7 +1296,7 @@ int cmd_playbook(Context& ctx, const std::vector<std::string>& args) {
         standard_args.push_back("standard");
         int standard_rc = cmd_playbook(ctx, standard_args);
 
-        if (standard_rc == 2) {
+        if (standard_rc == to_int(ExitCode::InfraError) || standard_rc == to_int(ExitCode::Usage)) {
             std::cerr << term::red("Error: Standard run failed to produce an artifact. Aborting comparison.") << "\n";
             return 2;
         }
@@ -2662,7 +2663,7 @@ int cmd_playbook(Context& ctx, const std::vector<std::string>& args) {
             artifact["human_approved"] = false;
             // Re-save artifact with human_approved field
             { std::ofstream af2(artifact_path); af2 << artifact.dump(2); }
-            return 2;
+            return to_int(ExitCode::Usage);
         }
         tui << term::bold(term::cyan("  === HUMAN OVERSIGHT GATE ===")) << "\n";
         tui << "    Verdict: " << verdict_text << " (" << confidence << "% confidence)\n";
@@ -2675,36 +2676,24 @@ int cmd_playbook(Context& ctx, const std::vector<std::string>& args) {
         { std::ofstream af2(artifact_path); af2 << artifact.dump(2); }
         if (!approved) {
             tui << "    " << term::red("Verdict REJECTED by human reviewer.") << "\n\n";
-            return 1;
+            return to_int(ExitCode::BlockingFindings);
         }
         tui << "    " << term::green("Verdict APPROVED by human reviewer.") << "\n\n";
     }
 
-    // --- CI MODE: Emit JSON to stdout ---
-    if (ci_mode) {
-        // Add exit_code to artifact for machine consumption
-        int exit_code = 2;
-        if (!evidence_log.empty()) {
-            if (effective_fails > 0 || has_contradiction ||
-                verdict_text == "CAUTION" || verdict_text == "BLOCKED" ||
-                verdict_text == "INCONCLUSIVE") exit_code = 1;
-            else exit_code = 0;
-        }
-        // Policy override: violations always force exit code 1
-        if (active_policy && !policy_violations.empty() && exit_code == 0) exit_code = 1;
+    // Exit codes per docs/reference/exit-codes.md (verdict_exit.hpp).
+    const int exit_code = to_int(verdict_exit_code(
+        VerdictOutcome{.has_evidence = !evidence_log.empty(),
+                       .verdict = verdict_text,
+                       .effective_fails = effective_fails,
+                       .timeout_count = timeout_count,
+                       .policy_violated = active_policy && !policy_violations.empty()}));
+    if (ci_mode) {  // CI mode: the artifact on stdout carries the code too
         artifact["exit_code"] = exit_code;
         artifact["ci"] = true;
         std::cout << artifact.dump(2) << "\n";
-        return exit_code;
     }
-
-    // Exit codes: 0=trusted/trusted-with-gaps, 1=blocked/inconclusive/caution, 2=no evidence
-    if (evidence_log.empty()) return 2;
-    if (effective_fails > 0 || has_contradiction) return 1;
-    if (verdict_text == "CAUTION" || verdict_text == "BLOCKED" || verdict_text == "INCONCLUSIVE") return 1;
-    // Policy override: violations always force exit code 1
-    if (active_policy && !policy_violations.empty()) return 1;
-    return 0;
+    return exit_code;
 }
 
 // --- ci: CI-first verdict entry point ---

@@ -273,10 +273,10 @@
       "length": 33
     },
     "apps/cli/src/cmd/fleet.cpp::euxis::cli::cmd::cmd_playbook( Context & ctx , const std :: vector<std::string> & args)": {
-      "ccn": 400,
-      "cognitive": 783,
-      "halstead_difficulty": 115.68,
-      "length": 1490
+      "ccn": 386,
+      "cognitive": 769,
+      "halstead_difficulty": 114.5,
+      "length": 1478
     },
     "apps/cli/src/cmd/fleet.cpp::euxis::cli::cmd::cmd_squad( Context & ctx , const std :: vector<std::string> & args)": {
       "ccn": 28,
@@ -589,12 +589,6 @@
       "cognitive": 12,
       "halstead_difficulty": 33.53,
       "length": 33
-    },
-    "apps/cli/src/cmd/surface.cpp::euxis::cli::cmd::parse_common( const std :: vector<std::string> & args , const std :: vector<std::string> & skip_flags = { })": {
-      "ccn": 13,
-      "cognitive": 16,
-      "halstead_difficulty": 46.55,
-      "length": 27
     },
     "apps/cli/src/cmd/system.cpp::euxis::cli::cmd::cmd_cross_platform_verify( Context & ctx , const std :: vector<std::string> &)": {
       "ccn": 10,
@@ -2208,7 +2202,7 @@
   "files": {
     "apps/cli/src/auth_profile_store.cpp": 573,
     "apps/cli/src/certification.cpp": 1143,
-    "apps/cli/src/cmd/fleet.cpp": 3205,
+    "apps/cli/src/cmd/fleet.cpp": 3194,
     "apps/cli/src/cmd/infra.cpp": 540,
     "apps/cli/src/cmd/knowledge.cpp": 620,
     "apps/cli/src/cmd/lifecycle.cpp": 919,

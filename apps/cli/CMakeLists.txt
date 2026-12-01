@@ -33,6 +33,8 @@ add_library(euxis-cli-lib STATIC
   src/cmd/system_card.cpp
   src/cmd/sbom.cpp
   src/cmd/slopsquatting.cpp
+  src/verdict_exit.cpp
+  src/surface_args.cpp
   src/cmd/cache.cpp
   src/cmd/attest.cpp
   src/cmd/scan.cpp
@@ -138,6 +140,7 @@ add_executable(euxis-cli-cpp_tests
   tests/test_cmd_sdk.cpp
   tests/test_cmd_slopsquatting.cpp
   tests/test_cmd_cache.cpp
+  tests/test_exit_contract.cpp
   tests/test_cmd_vulndb.cpp
   tests/test_chat_widget.cpp
   tests/test_cmd_certify.cpp

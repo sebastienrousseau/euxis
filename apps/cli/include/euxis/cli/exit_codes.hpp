@@ -30,6 +30,9 @@ enum class ExitCode : std::uint8_t {
     PolicyViolation = 4,
     /// Time budget exceeded with partial results emitted.
     TimeoutPartial = 5,
+    /// Usage error: unknown flag, missing value, extra argument
+    /// (EX_USAGE from sysexits.h).
+    Usage = 64,
     /// Interrupted (SIGINT). 128 + signal number convention.
     Interrupted = 130,
 };

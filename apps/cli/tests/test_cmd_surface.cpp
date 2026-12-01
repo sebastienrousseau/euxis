@@ -164,9 +164,9 @@ TEST_F(SurfaceCmdTest, ReviewHelp) {
 
 // ---- compare command ----
 
-TEST_F(SurfaceCmdTest, CompareNoTargetReturns2) {
+TEST_F(SurfaceCmdTest, CompareNoTargetIsUsageError) {
     auto code = cmd_compare(ctx_, {});
-    EXPECT_EQ(code, 2);
+    EXPECT_EQ(code, 64);
 }
 
 TEST_F(SurfaceCmdTest, CompareWithTarget) {

@@ -228,20 +228,31 @@ Search for agents:
 
 # EXIT STATUS
 
+For **check**, **triage** and **review** (see docs/reference/exit-codes.md):
+
 **0**
-:   Success
+:   Verdict TRUSTED or TRUSTED WITH GAPS
 
 **1**
-:   General error
+:   Infrastructure error: no evidence collected, invalid manifest
 
 **2**
-:   Usage error / Invalid arguments
+:   Advisory: verdict CAUTION
 
 **3**
-:   Agent not found
+:   Blocking: failing evidence, BLOCKED, or a verdict rejected at --human-approve
 
 **4**
-:   Provider error / Connection failed
+:   Policy violation reported by --policy
+
+**5**
+:   Partial result: an agent timed out
+
+**64**
+:   Usage error: unknown flag, missing value, extra target
+
+**130**
+:   Interrupted (SIGINT)
 
 **5**
 :   Manifest validation failed
