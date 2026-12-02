@@ -2123,14 +2123,8 @@
     "libs/taint/src/analyzer.cpp::euxis::taint::flows_to_findings( const AnalysisResult & result , const euxis :: cpg :: Graph & graph , const std :: string & file_path)": {
       "ccn": 6,
       "cognitive": 9,
-      "halstead_difficulty": 51.26,
-      "length": 65
-    },
-    "libs/taint/src/analyzer.cpp::euxis::taint::fnv1a( std :: string_view a , std :: string_view b , std :: string_view c , std :: string_view d , std :: uint32_t e)": {
-      "ccn": 3,
-      "cognitive": 3,
-      "halstead_difficulty": 31.2,
-      "length": 17
+      "halstead_difficulty": 36.78,
+      "length": 43
     },
     "libs/taint/src/builtin_specs.cpp::euxis::taint::builtin_specs()": {
       "ccn": 1,

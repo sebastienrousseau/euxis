@@ -100,4 +100,8 @@ private:
     NodeId root_{kNullNode};
 };
 
+/// The name of the nearest named AstChild ancestor of `id` (excluding
+/// `id` itself), such as its function or class, or "" at top level.
+[[nodiscard]] auto enclosing_symbol(const Graph& graph, NodeId id) -> std::string_view;
+
 } // namespace euxis::cpg

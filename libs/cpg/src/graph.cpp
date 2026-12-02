@@ -108,4 +108,13 @@ auto Graph::descendant_count(NodeId root_id) const -> std::size_t {
     return total;
 }
 
+auto enclosing_symbol(const Graph& graph, NodeId id) -> std::string_view {
+    for (auto parent = graph.parent(id); parent.is_valid(); parent = graph.parent(parent)) {
+        const auto* node = graph.get(parent);
+        if (node != nullptr && !node->name.empty())
+            return node->name;
+    }
+    return {};
+}
+
 } // namespace euxis::cpg

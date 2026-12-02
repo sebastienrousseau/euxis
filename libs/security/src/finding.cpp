@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
 
 namespace euxis::security {
 
@@ -67,6 +68,39 @@ auto parse_severity(const std::string& s) -> Severity {
     if (lower == "info")     return Severity::Info;
     if (lower == "none")     return Severity::None;
     return Severity::None;
+}
+
+namespace {
+
+// FNV-1a over each part, with a delimiter after each.
+auto fnv1a_parts(std::initializer_list<std::string_view> parts) -> std::uint64_t {
+    std::uint64_t h = 0xcbf29ce484222325ULL;
+    for (const auto part : parts) {
+        for (const unsigned char ch : part)
+            h = (h ^ ch) * 0x100000001b3ULL;
+        h = (h ^ 0xffU) * 0x100000001b3ULL;
+    }
+    return h;
+}
+
+auto hex128(std::uint64_t h) -> std::string {
+    static constexpr std::string_view hex = "0123456789abcdef";
+    std::string out;
+    for (const std::uint64_t v : {h, std::uint64_t{h ^ 0x5a5a5a5a5a5a5a5aULL}})
+        for (int shift = 60; shift >= 0; shift -= 4)
+            out.push_back(hex[(v >> shift) & 0xFU]);
+    return out;
+}
+
+}  // namespace
+
+auto fingerprint_of(std::initializer_list<std::string_view> parts) -> std::string {
+    return hex128(fnv1a_parts(parts));
+}
+
+auto normalised_path(std::string_view path) -> std::string {
+    auto out = std::filesystem::path{path}.lexically_normal().generic_string();
+    return out.starts_with("./") ? out.substr(2) : out;
 }
 
 } // namespace euxis::security

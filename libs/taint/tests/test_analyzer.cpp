@@ -153,6 +153,22 @@ def f():
         << "expected source location to be recorded in related_locations";
 }
 
+// WP-M1.5 (F2, F4): taint findings are deterministic first-party
+// analysis, and their identity survives lines added above them.
+TEST(Analyze, TaintFindingsAreFirstPartyAndLineIndependent) {
+    const char* body = "def f():\n    user = os.environ['CMD']\n    eval(user)\n";
+    auto before = build_pipeline(Language::Python, std::string{"import os\n"} + body);
+    auto after = build_pipeline(Language::Python, std::string{"import os\n\n# moved\n\n"} + body);
+    auto spec = single_pair_spec(Language::Python, "os.environ", "eval(");
+    auto a = flows_to_findings(analyze(before.graph, before.ast, spec), before.graph, "./f.py");
+    auto b = flows_to_findings(analyze(after.graph, after.ast, spec), after.graph, "f.py");
+    ASSERT_EQ(a.size(), 1U);
+    ASSERT_EQ(b.size(), 1U);
+    EXPECT_EQ(a[0].source, euxis::security::RuleSource::EuxisCore);
+    EXPECT_NE(a[0].primary_location.start_line, b[0].primary_location.start_line);
+    EXPECT_EQ(a[0].stable_fingerprint, b[0].stable_fingerprint);
+}
+
 TEST(Analyze, FingerprintIsDeterministicForSameInput) {
     auto pipe1 = build_pipeline(Language::Python, R"(
 import os

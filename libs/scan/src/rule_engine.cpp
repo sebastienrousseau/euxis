@@ -90,36 +90,6 @@ bool rule_matches_language(const Rule& r, euxis::parse::Language lang) {
            r.languages.end();
 }
 
-auto fnv1a(std::initializer_list<std::string_view> parts) -> std::uint64_t {
-    std::uint64_t h = 0xcbf29ce484222325ULL;
-    for (const auto part : parts) {
-        for (const unsigned char ch : part) {
-            h ^= ch;
-            h *= 0x100000001b3ULL;
-        }
-        h ^= 0xff;  // separator: ("ab","c") and ("a","bc") differ
-        h *= 0x100000001b3ULL;
-    }
-    return h;
-}
-
-auto hex128(std::uint64_t h) -> std::string {
-    static constexpr std::array<char, 16> hex{'0', '1', '2', '3', '4', '5', '6', '7',
-                                              '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
-    std::string out;
-    out.reserve(32);
-    for (const std::uint64_t v : {h, std::uint64_t{h ^ 0x5a5a5a5a5a5a5a5aULL}})
-        for (int i = 15; i >= 0; --i)
-            out.push_back(hex[(v >> (i * 4)) & 0xF]);
-    return out;
-}
-
-// "./src//a.js" and "src/a.js" are the same file.
-auto normalised_path(const std::string& file) -> std::string {
-    auto path = std::filesystem::path{file}.lexically_normal().generic_string();
-    return path.starts_with("./") ? path.substr(2) : path;
-}
-
 // Runs of whitespace collapse to one space, so reindenting keeps identity.
 auto normalised_snippet(std::string_view text) -> std::string {
     std::string out;
@@ -133,16 +103,6 @@ auto normalised_snippet(std::string_view text) -> std::string {
     while (!out.empty() && out.back() == ' ')
         out.pop_back();
     return out;
-}
-
-// The name of the nearest named ancestor (function, class), or "".
-auto enclosing_symbol(const euxis::cpg::Graph& graph, euxis::cpg::NodeId id) -> std::string_view {
-    for (auto parent = graph.parent(id); parent.is_valid(); parent = graph.parent(parent)) {
-        const auto* node = graph.get(parent);
-        if (node != nullptr && !node->name.empty())
-            return node->name;
-    }
-    return {};
 }
 
 auto make_finding(const Rule& r,
@@ -209,7 +169,7 @@ auto apply_rules(const RulePack& pack,
     EngineResult result;
     auto& stats = result.stats;
     stats.rules_evaluated = pack.rules.size();
-    const auto path = normalised_path(file);
+    const auto path = euxis::security::normalised_path(file);
     std::unordered_map<std::string, int> repeats;  // identical keys in this file
 
     for (const auto& rule : pack.rules) {
@@ -221,11 +181,11 @@ auto apply_rules(const RulePack& pack,
         for (const auto* node : deepest_matches(rule, ast, graph)) {
             auto finding = make_finding(rule, pack, *node, file);
             const auto snippet = normalised_snippet(ast.node_text(node->range));
-            const auto symbol = enclosing_symbol(graph, node->id);
+            const auto symbol = euxis::cpg::enclosing_symbol(graph, node->id);
             const auto key = finding.rule_id + '\0' + std::string{symbol} + '\0' + snippet;
             const auto ordinal = std::to_string(repeats[key]++);
             finding.stable_fingerprint =
-                hex128(fnv1a({finding.rule_id, path, symbol, snippet, ordinal}));
+                euxis::security::fingerprint_of({finding.rule_id, path, symbol, snippet, ordinal});
             result.findings.push_back(std::move(finding));
             ++stats.findings_emitted;
         }
