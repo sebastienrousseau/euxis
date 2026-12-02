@@ -119,21 +119,12 @@ jobs:
             libspdlog-dev libfmt-dev libgtest-dev libsqlite3-dev pkg-config python3 \
             autoconf bison flex libnl-route-3-dev libprotobuf-dev libtool make \
             protobuf-compiler
-      # Ubuntu 24.04 does not package nsjail: build the 3.6 release,
-      # pinned by commit so a moved tag cannot change what runs.
-      - name: Build nsjail 3.6 from source
-        env:
-          NSJAIL_SHA: f78475530b46d0186111a9096b30725f816b55fe
+      # Ubuntu 24.04 does not package nsjail: build the pinned release
+      # (scripts/sandbox/buildNsjail.sh holds the commit) and put it on PATH.
+      - name: Build nsjail from source
         run: |
-          git init -q "$RUNNER_TEMP/nsjail"
-          cd "$RUNNER_TEMP/nsjail"
-          git remote add origin https://github.com/google/nsjail.git
-          git fetch -q --depth 1 origin "$NSJAIL_SHA"
-          git checkout -q FETCH_HEAD
-          git submodule update -q --init --depth 1
-          make -j"$(nproc)"
-          sudo install -m 0755 nsjail /usr/local/bin/nsjail
-          nsjail --help > /dev/null 2>&1 || { echo "::error::nsjail is not usable"; exit 1; }
+          NSJAIL_JOBS="$(nproc)" scripts/sandbox/buildNsjail.sh "$RUNNER_TEMP/nsjail"
+          echo "$RUNNER_TEMP/nsjail" >> "$GITHUB_PATH"
       - name: Allow unprivileged user namespaces
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build the bridge tests
@@ -145,14 +136,7 @@ jobs:
             -DEUXIS_COVERAGE=OFF -DEUXIS_DISABLE_SANITIZERS=ON
           cmake --build build/cmake-build --parallel --target euxis-bridge-cpp_tests
       - name: Run skills in nsjail (a skip fails)
-        run: |
-          set -o pipefail
-          ./build/cmake-build/libs/bridge/euxis-bridge-cpp_tests \
-            --gtest_filter='Sandbox*:-SandboxDirect.PolicyWithoutNsjailFailsClosed' 2>&1 | tee sandbox.log
-          if grep -q '^\[  SKIPPED \]' sandbox.log; then
-            echo "::error::a sandbox test was skipped"
-            exit 1
-          fi
+        run: scripts/sandbox/runSandboxTests.sh build/cmake-build
 
   build-contracts-pilot:
     name: contracts pilot (ubuntu-24.04)

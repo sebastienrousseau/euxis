@@ -121,6 +121,15 @@ cmake-build/apps/cli/euxis-cli-cpp_tests
 cmake-build/apps/cli/euxis-cli-cpp_tests --gtest_filter="YourTest.*"
 ```
 
+A change to the skill sandbox (`libs/bridge`) also needs its tests run in
+a real nsjail. This builds the pinned nsjail once into `build/nsjail`
+(see [scripts/sandbox](scripts/sandbox/README.md) for what it needs) and
+fails if a sandbox test is skipped, as CI does:
+
+```bash
+make cpp-sandbox-test
+```
+
 ### Formatting
 
 ```bash
