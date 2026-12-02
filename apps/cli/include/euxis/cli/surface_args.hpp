@@ -3,6 +3,8 @@
 /// @brief Argument parsing shared by check, triage, review and compare.
 #pragma once
 
+#include "euxis/cli/ci_outputs.hpp"
+
 #include <expected>
 #include <string>
 #include <string_view>
@@ -11,15 +13,18 @@
 
 namespace euxis::cli::cmd {
 
-/// The one target and the flags forwarded to the playbook.
+/// The one target, the flags forwarded to the playbook and the CI
+/// output flags (--sarif, --sbom, --evidence, --fail-on).
 struct ParsedArgs {
     std::string target;
     std::vector<std::string> passthrough;
+    CiOutputs outputs;
 };
 
 /// Parse args; flags in `mode_flags` are accepted and left to the
-/// caller. Unknown flags, a second positional and --format without a
-/// value are errors (the caller exits 64).
+/// caller. Unknown flags, a second positional, an output flag without
+/// its value and an unknown --fail-on severity are errors (the caller
+/// exits 64).
 [[nodiscard]] auto parse_common(const std::vector<std::string>& args,
                                 const std::vector<std::string>& mode_flags = {})
     -> std::expected<ParsedArgs, std::string>;

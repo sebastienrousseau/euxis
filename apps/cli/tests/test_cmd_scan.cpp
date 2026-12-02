@@ -230,6 +230,18 @@ TEST_F(ScanCmdTest, MissingRulesFileIsInfraError) {
 // Happy path — full pipeline runs
 // ---------------------------------------------------------------------------
 
+// A threshold of none blocks nothing: findings stay advisory.
+TEST_F(ScanCmdTest, FailOnNoneNeverBlocks) {
+    write_python_fixture();
+    write_rules_yaml();
+    auto argv = base_argv();
+    argv.push_back("--rules=" + rules_path.string());
+    argv.push_back("--no-taint");
+    argv.push_back("--no-reach");
+    argv.push_back("--fail-on=none");
+    EXPECT_EQ(cmd_scan(ctx, argv), to_int(ExitCode::AdvisoryFindings));
+}
+
 TEST_F(ScanCmdTest, TaintOnlyScanOnCFixtureProducesSarif) {
     write_c_fixture();
     auto argv = base_argv();

@@ -11,41 +11,79 @@ namespace euxis::cli::cmd {
 namespace {
 
 // Flags forwarded to the playbook verbatim, without a value.
-constexpr std::array<std::string_view, 4> kPassthroughSwitches{"--ci", "--json", "--fix",
-                                                               "--run-verifiers"};
+constexpr std::array<std::string_view, 2> kPassthroughSwitches{"--ci", "--run-verifiers"};
 
 // The value after args[i], when there is one that is not itself a flag.
 auto next_value(const std::vector<std::string>& args, size_t i) -> const std::string* {
     return (i + 1 < args.size() && !args[i + 1].starts_with("-")) ? &args[i + 1] : nullptr;
 }
 
-// Consume --policy [path] or --format <value> at args[i].
-auto consume_valued_flag(const std::vector<std::string>& args, size_t& i,
-                         std::vector<std::string>& out) -> std::expected<bool, std::string> {
-    const std::string& flag = args[i];
-    out.push_back(flag);
-    if (const auto* value = next_value(args, i)) {
-        out.push_back(*value);
-        ++i;
+// Where the path of an output flag goes; null for any other flag.
+auto output_path(CiOutputs& outputs, std::string_view flag) -> std::string* {
+    if (flag == "--sarif")
+        return &outputs.sarif;
+    if (flag == "--sbom")
+        return &outputs.sbom;
+    return flag == "--evidence" ? &outputs.evidence : nullptr;
+}
+
+// Consume --sarif, --sbom, --evidence or --fail-on and its value at
+// args[i]. Returns false for any other flag.
+auto consume_output_flag(const std::vector<std::string>& args, size_t& i, CiOutputs& outputs)
+    -> std::expected<bool, std::string> {
+    const auto& flag = args[i];
+    auto* path = output_path(outputs, flag);
+    if (path == nullptr && flag != "--fail-on")
+        return false;
+    const auto* value = next_value(args, i);
+    if (value == nullptr)
+        return std::unexpected(flag + " needs a value");
+    ++i;
+    if (path != nullptr) {
+        *path = *value;
         return true;
     }
-    if (flag == "--format")
-        return std::unexpected("--format needs a value (sarif)");
+    outputs.fail_on = parse_fail_on(*value);
+    if (!outputs.fail_on)
+        return std::unexpected("--fail-on takes critical, high, medium, low, info or none");
     return true;
 }
 
-// Consume the flag at args[i] (and its value) into `out`. Returns false
-// for a flag this surface does not know.
-auto consume_flag(const std::vector<std::string>& args, size_t& i, std::vector<std::string>& out)
+// Consume the flag at args[i] (and its value) into `result`. Returns
+// false for a flag this surface does not know.
+auto consume_flag(const std::vector<std::string>& args, size_t& i, ParsedArgs& result)
     -> std::expected<bool, std::string> {
     const auto& flag = args[i];
     if (std::ranges::find(kPassthroughSwitches, flag) != kPassthroughSwitches.end()) {
-        out.push_back(flag);
+        result.passthrough.push_back(flag);
         return true;
     }
-    if (flag != "--policy" && flag != "--format")
-        return false;
-    return consume_valued_flag(args, i, out);
+    if (flag != "--policy")
+        return consume_output_flag(args, i, result.outputs);
+    result.passthrough.push_back(flag);  // --policy [path]
+    if (const auto* path = next_value(args, i)) {
+        result.passthrough.push_back(*path);
+        ++i;
+    }
+    return true;
+}
+
+// Consume args[i] (and the value after a flag) into `result`.
+auto consume_arg(const std::vector<std::string>& args, size_t& i, ParsedArgs& result)
+    -> std::expected<void, std::string> {
+    const auto& arg = args[i];
+    if (!arg.starts_with("-")) {
+        if (!result.target.empty())
+            return std::unexpected("unexpected argument '" + arg + "' (one target only)");
+        result.target = arg;
+        return {};
+    }
+    auto known = consume_flag(args, i, result);
+    if (!known)
+        return std::unexpected(known.error());
+    if (!*known)
+        return std::unexpected("unknown flag '" + arg + "'");
+    return {};
 }
 
 }  // namespace
@@ -57,20 +95,10 @@ auto parse_common(const std::vector<std::string>& args, const std::vector<std::s
     -> std::expected<ParsedArgs, std::string> {
     ParsedArgs result;
     for (size_t i = 0; i < args.size(); ++i) {
-        const auto& a = args[i];
-        if (std::ranges::find(mode_flags, a) != mode_flags.end())
+        if (std::ranges::find(mode_flags, args[i]) != mode_flags.end())
             continue;
-        if (!a.starts_with("-")) {
-            if (!result.target.empty())
-                return std::unexpected("unexpected argument '" + a + "' (one target only)");
-            result.target = a;
-            continue;
-        }
-        auto known = consume_flag(args, i, result.passthrough);
-        if (!known)
-            return std::unexpected(known.error());
-        if (!*known)
-            return std::unexpected("unknown flag '" + a + "'");
+        if (auto consumed = consume_arg(args, i, result); !consumed)
+            return std::unexpected(consumed.error());
     }
     return result;
 }

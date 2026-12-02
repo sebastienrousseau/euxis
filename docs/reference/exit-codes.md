@@ -37,27 +37,49 @@ Through v0.0.19 the commands returned 0 (trusted), 1 (anything else,
 including policy violations) and 2 (no evidence, or a usage error), and
 ignored unknown flags. See `DEPRECATIONS.md`.
 
-## Severity thresholds
+## CI outputs and severity thresholds
 
-`--fail-on <severity>` is not implemented yet on `check`, `triage` and
-`review`; until it lands in 0.0.20 the flag is a usage error (64). The
-verdict mapping above is what decides the code.
+Four flags on `check`, `triage` and `review` add a deterministic scan
+and its artefacts to the agents' verdict:
+
+| Flag | Writes |
+|---|---|
+| `--sarif <path>` | SARIF 2.1.0 of the scan's findings (CWE and OWASP tags, file and line). |
+| `--sbom <path>` | CycloneDX 1.6 SBOM of the dependency manifests. |
+| `--evidence <path>` | An evidence pack: a `.tar.gz` holding `findings.sarif`, `sbom.cdx.json` and `metadata.json`. Sign it with `euxis attest`. |
+| `--fail-on <severity>` | Nothing; sets the threshold: `critical`, `high` (the default), `medium`, `low`, `info` or `none`. |
+
+The scan is `euxis scan` with its defaults: the built-in taint specs
+(sources such as `input()`, `os.Getenv`, `req.body`, sinks such as
+`os.system`, `exec.Command`, SQL execution) with reachability, and no
+rule packs. Its result is **3** when a finding is at or above the
+threshold (`none` blocks nothing), **2** when there are findings below
+it, and **0** otherwise. The process exits with the worse of that and
+the verdict's code, in the order of the mapping above (1, 3, 4, 5, 2,
+0). An output that cannot be written is **1**.
+
+`--sbom` alone runs no scan. The scan runs whenever `--sarif`,
+`--evidence` or `--fail-on` is given, after the agents, and reports on
+stderr, so `--ci` keeps stdout to the artifact.
 
 ## GitLab example
 
 ```yaml
 euxis_audit:
   script:
-    - euxis check .
+    - euxis check . --sarif euxis.sarif --fail-on high
   allow_failure:
     exit_codes: [2]   # advisory only
 ```
+
+`templates/gitlab-ci/.gitlab-ci.euxis.yml` is a complete job that
+downloads and checks the release binary.
 
 ## Jenkins example
 
 ```groovy
 script {
-  def code = sh(returnStatus: true, script: 'euxis check .')
+  def code = sh(returnStatus: true, script: 'euxis check . --sarif euxis.sarif --fail-on high')
   if (code == 2) {
     currentBuild.result = 'UNSTABLE'
   } else if (code != 0) {
@@ -73,7 +95,7 @@ script {
   id: scan
   run: |
     set +e
-    euxis check .
+    euxis check . --sarif euxis.sarif --fail-on high
     code=$?
     echo "exit-code=$code" >> "$GITHUB_OUTPUT"
     case "$code" in

@@ -35,6 +35,8 @@ add_library(euxis-cli-lib STATIC
   src/cmd/slopsquatting.cpp
   src/verdict_exit.cpp
   src/surface_args.cpp
+  src/ci_outputs.cpp
+  src/evidence_pack.cpp
   src/cmd/cache.cpp
   src/cmd/attest.cpp
   src/cmd/scan.cpp
@@ -73,6 +75,9 @@ target_include_directories(euxis-cli-lib PUBLIC
 # circuits when a result is already cached) and guarantees the target
 # resolves at this scope.
 find_package(SQLite3 REQUIRED)
+# The version recorded in evidence packs (metadata.json).
+target_compile_definitions(euxis-cli-lib PRIVATE EUXIS_CLI_VERSION="${CMAKE_PROJECT_VERSION}")
+
 target_link_libraries(euxis-cli-lib PUBLIC
   euxis-core-cpp
   euxis-bridge-cpp
@@ -141,6 +146,7 @@ add_executable(euxis-cli-cpp_tests
   tests/test_cmd_slopsquatting.cpp
   tests/test_cmd_cache.cpp
   tests/test_exit_contract.cpp
+  tests/test_ci_outputs.cpp
   tests/test_cmd_vulndb.cpp
   tests/test_chat_widget.cpp
   tests/test_cmd_certify.cpp

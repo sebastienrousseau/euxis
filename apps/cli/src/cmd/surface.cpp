@@ -1,5 +1,6 @@
 #include "euxis/cli/cmd/surface.hpp"
 
+#include "euxis/cli/ci_outputs.hpp"
 #include "euxis/cli/cmd/fleet.hpp"
 #include "euxis/cli/config_loader.hpp"
 #include "euxis/cli/exit_codes.hpp"
@@ -77,12 +78,37 @@ void run_enrichment(const std::string& target) {
                  doc.components.size(), enriched->vex.statements.size());
 }
 
+/// Print the CI output options shared by check, triage and review.
+void print_output_help() {
+    std::cerr << "  --sarif <path>    " << tr("Write the scan's findings as SARIF 2.1.0") << "\n"
+              << "  --fail-on <sev>   "
+              << tr("Exit 3 on scan findings at or above sev (critical, high, medium, low, "
+                    "info, none; default high)")
+              << "\n"
+              << "  --sbom <path>     " << tr("Write a CycloneDX 1.6 SBOM") << "\n"
+              << "  --evidence <path> "
+              << tr("Write an evidence pack (.tar.gz: SARIF, SBOM, metadata); sign it with "
+                    "'euxis attest'")
+              << "\n";
+}
+
+/// Run the playbook, then the CI outputs the flags asked for.
+auto run_surface(Context& ctx, std::string_view command, const std::string& mode,
+                 const ParsedArgs& parsed) -> int {
+    const int code =
+        cmd_playbook(ctx, build_playbook_args(mode, parsed.target, parsed.passthrough));
+    if (!parsed.outputs.requested() || code == to_int(ExitCode::Usage))
+        return code;
+    const RunInfo run{.command = std::string{command}, .mode = mode, .target = parsed.target};
+    return to_int(produce_ci_outputs(parsed.outputs, run, static_cast<ExitCode>(code)));
+}
+
 } // namespace
 
 // --- check: primary repo verification ---
 
 int cmd_check(Context& ctx, const std::vector<std::string>& args) {
-    // euxis check [target] [--triage] [--standard] [--forensic] [--enrich] [--policy [path]] [--ci] [--json]
+    // euxis check [target] [--triage|--standard|--forensic] [--enrich] [--policy [path]] [--ci]
     for (const auto& a : args) {
         if (a == "--help" || a == "-h") {
             std::cerr << tr("Verify a repository or target.") << "\n\n"
@@ -102,10 +128,8 @@ int cmd_check(Context& ctx, const std::vector<std::string>& args) {
                       << "  --ci              " << tr("Emit CI-safe output") << "\n"
                       << "  --run-verifiers   "
                       << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n"
-                      << "  --format sarif    " << tr("Emit SARIF v2.1.0 output") << "\n"
-                      << "  --fix             " << tr("Request autofix suggestions") << "\n";
+                      << "\n";
+            print_output_help();
             return 0;
         }
     }
@@ -117,14 +141,13 @@ int cmd_check(Context& ctx, const std::vector<std::string>& args) {
     if (enrich) {
         run_enrichment(parsed->target);
     }
-    auto pb_args = build_playbook_args(mode, parsed->target, parsed->passthrough);
-    return cmd_playbook(ctx, pb_args);
+    return run_surface(ctx, "check", mode, *parsed);
 }
 
 // --- triage: fast bounded screening ---
 
 int cmd_triage(Context& ctx, const std::vector<std::string>& args) {
-    // euxis triage [target] [--policy [path]] [--ci] [--json]
+    // euxis triage [target] [--policy [path]] [--ci]
     for (const auto& a : args) {
         if (a == "--help" || a == "-h") {
             std::cerr << tr("Run a fast bounded triage pass.") << "\n\n"
@@ -135,8 +158,8 @@ int cmd_triage(Context& ctx, const std::vector<std::string>& args) {
                       << "  --ci              " << tr("Emit CI-safe output") << "\n"
                       << "  --run-verifiers   "
                       << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n";
+                      << "\n";
+            print_output_help();
             return 0;
         }
     }
@@ -144,14 +167,13 @@ int cmd_triage(Context& ctx, const std::vector<std::string>& args) {
     auto parsed = parse_common(args);
     if (!parsed)
         return usage_error("triage", parsed.error());
-    auto pb_args = build_playbook_args("flash", parsed->target, parsed->passthrough);
-    return cmd_playbook(ctx, pb_args);
+    return run_surface(ctx, "triage", "flash", *parsed);
 }
 
 // --- review: deep verification ---
 
 int cmd_review(Context& ctx, const std::vector<std::string>& args) {
-    // euxis review [target] [--forensic] [--policy [path]] [--ci] [--json]
+    // euxis review [target] [--forensic] [--policy [path]] [--ci]
     for (const auto& a : args) {
         if (a == "--help" || a == "-h") {
             std::cerr << tr("Run deeper verification than triage.") << "\n\n"
@@ -163,8 +185,8 @@ int cmd_review(Context& ctx, const std::vector<std::string>& args) {
                       << "  --ci              " << tr("Emit CI-safe output") << "\n"
                       << "  --run-verifiers   "
                       << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n";
+                      << "\n";
+            print_output_help();
             return 0;
         }
     }
@@ -177,21 +199,19 @@ int cmd_review(Context& ctx, const std::vector<std::string>& args) {
     auto parsed = parse_common(args, {"--forensic"});
     if (!parsed)
         return usage_error("review", parsed.error());
-    auto pb_args = build_playbook_args(mode, parsed->target, parsed->passthrough);
-    return cmd_playbook(ctx, pb_args);
+    return run_surface(ctx, "review", mode, *parsed);
 }
 
 // --- compare: A/B comparison (flash vs standard) ---
 
 int cmd_compare(Context& ctx, const std::vector<std::string>& args) {
-    // euxis compare <target> [--json] [--policy [path]]
+    // euxis compare <target> [--policy [path]]
     for (const auto& a : args) {
         if (a == "--help" || a == "-h") {
             std::cerr << tr("Compare triage and standard verification on the same target.") << "\n\n"
                       << tr("Usage:") << "\n"
                       << "  euxis compare <target> [options]\n\n"
                       << tr("Options:") << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n"
                       << "  --policy [path]   " << tr("Apply policy evaluation") << "\n";
             return 0;
         }
@@ -200,6 +220,8 @@ int cmd_compare(Context& ctx, const std::vector<std::string>& args) {
     auto parsed = parse_common(args);
     if (!parsed)
         return usage_error("compare", parsed.error());
+    if (parsed->outputs.requested())
+        return usage_error("compare", "--sarif, --sbom, --evidence and --fail-on belong to check");
     if (parsed->target.empty()) {
         std::cerr << tr("Error: compare requires an explicit target.") << "\n\n"
                   << tr("Usage:") << "  euxis compare <target>\n\n"

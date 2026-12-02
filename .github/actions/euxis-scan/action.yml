@@ -1,5 +1,5 @@
 name: 'euxis-scan'
-description: 'Run an ultra-fast euxis security audit and produce a Sigstore-signed evidence pack.'
+description: 'Run euxis on a repository and write SARIF, a CycloneDX SBOM and an evidence pack you can sign with euxis attest.'
 author: 'Sebastien Rousseau'
 branding:
   icon: 'shield'
@@ -31,7 +31,7 @@ inputs:
     required: false
     default: 'euxis-evidence.tar.gz'
   fail-on:
-    description: 'Severity threshold that fails the job: critical | high | medium | low | none'
+    description: 'Scan findings at or above this severity fail the job (exit 3): critical | high | medium | low | info | none'
     required: false
     default: 'high'
   cache:
@@ -52,6 +52,9 @@ outputs:
   findings-count:
     description: 'Total number of findings emitted'
     value: ${{ steps.scan.outputs.findings-count }}
+  exit-code:
+    description: 'euxis exit code (docs/reference/exit-codes.md); 2 (advisory) does not fail the job'
+    value: ${{ steps.scan.outputs.exit-code }}
 
 runs:
   using: 'composite'
@@ -63,7 +66,6 @@ runs:
         case "$(uname -s)-$(uname -m)" in
           Linux-x86_64)   echo "target=linux-amd64"  >> "$GITHUB_OUTPUT" ;;
           Linux-aarch64)  echo "target=linux-arm64"  >> "$GITHUB_OUTPUT" ;;
-          Darwin-x86_64)  echo "target=darwin-amd64" >> "$GITHUB_OUTPUT" ;;
           Darwin-arm64)   echo "target=darwin-arm64" >> "$GITHUB_OUTPUT" ;;
           *)              echo "Unsupported host"; exit 1 ;;
         esac
@@ -126,7 +128,7 @@ runs:
           --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
           "$ARCHIVE"
 
-    - name: Run euxis scan
+    - name: Run euxis
       id: scan
       shell: bash
       # Inputs reach the shell only through the environment, never by
@@ -139,16 +141,24 @@ runs:
         EUXIS_EVIDENCE: ${{ inputs.evidence-output }}
         EUXIS_FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        set -o pipefail
-        ./euxis "$EUXIS_MODE" "$EUXIS_TARGET" \
+        case "$EUXIS_MODE" in
+          forensic) set -- review --forensic ;;
+          triage|check|review) set -- "$EUXIS_MODE" ;;
+          *) echo "::error::mode must be triage, check, review or forensic"; exit 64 ;;
+        esac
+        set +e
+        ./euxis "$@" "$EUXIS_TARGET" \
           --sarif "$EUXIS_SARIF" \
-          --sbom  "$EUXIS_SBOM"  \
+          --sbom "$EUXIS_SBOM" \
           --evidence "$EUXIS_EVIDENCE" \
-          --fail-on "$EUXIS_FAIL_ON" | tee euxis-output.log
+          --fail-on "$EUXIS_FAIL_ON"
+        code=$?
+        set -e
         {
           echo "sarif-path=$EUXIS_SARIF"
           echo "sbom-path=$EUXIS_SBOM"
           echo "evidence-path=$EUXIS_EVIDENCE"
+          echo "exit-code=$code"
         } >> "$GITHUB_OUTPUT"
         if [ -f "$EUXIS_SARIF" ]; then
           COUNT=$(jq '[.runs[].results[]] | length' "$EUXIS_SARIF")
@@ -156,6 +166,11 @@ runs:
         else
           echo "findings-count=0" >> "$GITHUB_OUTPUT"
         fi
+        case "$code" in
+          0) ;;
+          2) echo "::warning::euxis: advisory findings (exit 2)" ;;
+          *) exit "$code" ;;
+        esac
 
     - name: Upload SARIF to GitHub Code Scanning
       if: always() && hashFiles(inputs.sarif-output) != ''

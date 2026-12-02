@@ -118,24 +118,23 @@ not embed third-party validators in the binary. The point of this
 step is that even an evidence pack signed by a trusted authority
 should round-trip cleanly through tooling neither party controls.
 
-## Step 5 — (optional) Re-derive the subject from the source
+## Step 5 — (optional) Re-run the scan from the source
 
-A regulator can re-run the exact same euxis scan against the
-source-of-record:
+A regulator can re-run the same scan against the source of record:
 
 ```bash
 euxis check /path/to/source \
-  --mode check \
   --sarif    findings.sarif \
   --sbom     sbom.cdx.json \
   --evidence euxis-evidence.tar.gz
 ```
 
-If euxis is reproducible (and it is — every benchmark
-[methodology.md](../benchmarks/methodology.md) entry pinned in
-this batch is deterministic), the SHA-256 of the resulting tarball
-will match the digest in the original Statement. This is the
-strongest form of verification: signature + subject + reproduction.
+Compare `findings.sarif` with the one in the signed pack: the scan is
+deterministic, so the same source and the same euxis version give the
+same SARIF. The new tarball's digest will not match the signed one,
+because the CycloneDX SBOM carries a fresh `serialNumber` and
+`timestamp` on every run and `metadata.json` records the agents'
+verdict, which is not deterministic.
 
 ## What to do if a step fails
 

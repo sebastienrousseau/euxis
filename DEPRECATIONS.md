@@ -35,5 +35,14 @@ and a second positional argument. Both are now usage errors (64), as is
 the flag silently dropped.
 
 **What to do:** remove flags these commands do not list in `--help`.
-`--fail-on`, `--sarif`, `--sbom` and `--evidence` arrive later in 0.0.20;
-until then they are rejected rather than ignored.
+
+### `--json`, `--fix` and `--format sarif` are gone from `check`
+
+`check --help` listed `--json`, `--fix` and `--format sarif`, and the
+command passed them to the playbook, which read none of them: they
+never changed the output. They are now usage errors (64). `--json` is
+also a global flag, which the CLI strips before any command runs, so
+`euxis check --json` still runs and still prints no JSON.
+
+**What to do:** use `--sarif <path>` for SARIF and `--ci` for the
+verdict as JSON on stdout. There is no autofix.

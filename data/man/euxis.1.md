@@ -237,10 +237,10 @@ For **check**, **triage** and **review** (see docs/reference/exit-codes.md):
 :   Infrastructure error: no evidence collected, invalid manifest
 
 **2**
-:   Advisory: verdict CAUTION
+:   Advisory: verdict CAUTION, or scan findings below --fail-on
 
 **3**
-:   Blocking: failing evidence, BLOCKED, or a verdict rejected at --human-approve
+:   Blocking: failing evidence, BLOCKED, a verdict rejected at --human-approve, or a scan finding at or above --fail-on (default high) when --sarif, --evidence or --fail-on is given
 
 **4**
 :   Policy violation reported by --policy

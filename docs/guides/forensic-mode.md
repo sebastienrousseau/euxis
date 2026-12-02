@@ -93,7 +93,7 @@ Forensic mode is not recommended for every CI run. Use it for:
 # Release pipeline only
 release:
   script:
-    - euxis review --forensic --ci --json .
+    - euxis review --forensic --ci --evidence euxis-evidence.tar.gz .
   only:
     - tags
 ```

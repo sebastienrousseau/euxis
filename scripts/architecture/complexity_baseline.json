@@ -452,12 +452,6 @@
       "halstead_difficulty": 30.14,
       "length": 24
     },
-    "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::cmd_scan( Context & , const std :: vector<std::string> & argv)": {
-      "ccn": 22,
-      "cognitive": 31,
-      "halstead_difficulty": 37.84,
-      "length": 128
-    },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::collect_target_files( const ScanArgs & args)": {
       "ccn": 10,
       "cognitive": 15,

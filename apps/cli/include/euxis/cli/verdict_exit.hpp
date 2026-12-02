@@ -30,4 +30,8 @@ struct VerdictOutcome {
 /// INCONCLUSIVE is advisory (2); TRUSTED and TRUSTED WITH GAPS pass (0).
 [[nodiscard]] auto verdict_exit_code(const VerdictOutcome& outcome) -> ExitCode;
 
+/// The worse of two codes, in the order above: 1, 3, 4, 5, 2, then 0.
+/// A code outside the contract counts as an infrastructure error.
+[[nodiscard]] auto combine_exit_codes(ExitCode a, ExitCode b) -> ExitCode;
+
 }  // namespace euxis::cli

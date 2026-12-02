@@ -4,7 +4,13 @@
 #pragma once
 
 #include "euxis/cli/command.hpp"
+#include "euxis/security/finding.hpp"
 
+#include <nlohmann/json.hpp>
+
+#include <cstddef>
+#include <expected>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -32,5 +38,20 @@ namespace euxis::cli::cmd {
 ///   2  advisory findings (below --fail-on, default Medium)
 ///   3  blocking findings (at or above --fail-on, default High)
 int cmd_scan(Context& ctx, const std::vector<std::string>& args);
+
+/// The result of the scan behind `check --sarif/--fail-on/--evidence`.
+struct GateScan {
+    nlohmann::json sarif;     ///< SARIF 2.1.0 of every finding
+    std::size_t findings{0};  ///< all findings
+    std::size_t blocking{0};  ///< findings at or above the threshold
+};
+
+/// `euxis scan <target>` with its defaults (taint and reachability on,
+/// built-in taint specs, no rule packs) but without the cache, which
+/// drops each finding's flow locations, so equal trees give equal
+/// SARIF. Prints nothing but errors. A threshold of none blocks nothing.
+[[nodiscard]] auto run_gate_scan(const std::filesystem::path& target,
+                                 euxis::security::Severity fail_on)
+    -> std::expected<GateScan, std::string>;
 
 } // namespace euxis::cli::cmd
