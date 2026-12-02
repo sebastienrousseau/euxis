@@ -248,10 +248,10 @@ Follow the [Conventional Commits](https://www.conventionalcommits.org/) specific
 - No period at the end
 - Under 72 characters
 - Body explains *what* and *why*, not *how*
-- End every commit with the branding footer in
-  `data/config/branding/signature.txt`. The *Architecture and Quality
-  Gates* workflow checks the tip of `main` for it, so merge commits and
-  squash commits need it too
+- End with the trailers, in one block after a blank line:
+  `Signed-off-by:` (added by `git commit -s`) and, if an AI agent
+  helped, `Assisted-by: <agent>:<model> [<tools>]`. Nothing follows
+  them: no branding footer, no `---` line
 
 ### Examples
 
@@ -284,9 +284,6 @@ Before submitting:
 2. **Code review**: At least one maintainer reviews changes
 3. **Feedback**: Address requested changes
 4. **Approval**: A maintainer merges the PR (typically squash-merged).
-   The merge or squash commit message must end with the branding footer;
-   with the GitHub CLI, pass it in the body:
-   `gh pr merge <n> --squash --body-file <message-with-footer>`
 
 ### What reviewers look for
 
@@ -338,6 +335,11 @@ git commit -s -S -m "feat: your commit message"
 ```
 
 The `-s` flag adds the DCO sign-off. The `-S` flag signs the commit with GPG.
+
+`euxis certify-readiness` expects the trailer block at the end of the
+message to hold the author's `Signed-off-by:` and, last, the committer's
+(one line when they are the same person), as in the Linux kernel's
+sign-off chain.
 
 ---
 
