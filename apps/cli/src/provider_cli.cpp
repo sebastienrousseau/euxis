@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string_view>
 #include <system_error>
+#include <unistd.h>  // mkdtemp (macOS declares it here, glibc in <stdlib.h>)
 
 extern char** environ;  // POSIX; no standard header declares it on every platform
 

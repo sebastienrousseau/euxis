@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cerrno>
+#include <cstdio>  // rename
 #include <cstring>
 #include <fcntl.h>
 #include <sys/stat.h>
