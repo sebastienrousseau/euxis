@@ -153,10 +153,10 @@
       "length": 7
     },
     "apps/cli/src/cmd/attest.cpp::euxis::cli::cmd::cmd_attest( Context & , const std :: vector<std::string> & argv)": {
-      "ccn": 21,
-      "cognitive": 25,
-      "halstead_difficulty": 48.32,
-      "length": 125
+      "ccn": 20,
+      "cognitive": 23,
+      "halstead_difficulty": 43.64,
+      "length": 115
     },
     "apps/cli/src/cmd/attest.cpp::euxis::cli::cmd::parse_attest_args( const std :: vector<std::string> & argv)": {
       "ccn": 12,
@@ -2194,7 +2194,7 @@
     }
   },
   "files": {
-    "apps/cli/src/auth_profile_store.cpp": 573,
+    "apps/cli/src/auth_profile_store.cpp": 570,
     "apps/cli/src/certification.cpp": 1143,
     "apps/cli/src/cmd/fleet.cpp": 3194,
     "apps/cli/src/cmd/infra.cpp": 540,

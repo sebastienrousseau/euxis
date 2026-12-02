@@ -1,11 +1,13 @@
 #include "euxis/cli/auth_profile_store.hpp"
 
+#include "euxis/cli/secret_file.hpp"
+
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-
-#include <spdlog/spdlog.h>
 
 namespace euxis::cli {
 
@@ -323,13 +325,8 @@ void AuthProfileStore::import_env_vars() {
 void AuthProfileStore::save() {
     std::lock_guard lock(mutex_);
     try {
-        auto j = to_json();
-        std::ofstream f(store_path_);
-        f << j.dump(2);
-        f.close();
-        std::filesystem::permissions(store_path_,
-            std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-            std::filesystem::perm_options::replace);
+        if (auto saved = write_secret_file(store_path_, to_json().dump(2)); !saved)
+            spdlog::warn("Failed to save auth profiles: {}", saved.error());
     } catch (const std::exception& e) {
         spdlog::warn("Failed to save auth profiles: {}", e.what());
     }
