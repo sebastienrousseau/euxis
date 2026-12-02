@@ -228,4 +228,4 @@ What are you trying to do?
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

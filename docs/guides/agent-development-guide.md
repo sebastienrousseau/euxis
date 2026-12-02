@@ -243,4 +243,4 @@ See the ADR documents for rationale behind key design decisions:
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

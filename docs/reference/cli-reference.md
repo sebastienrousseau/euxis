@@ -463,7 +463,7 @@ Canonical sequential verification pipeline. Uses the playbook engine when availa
 
 **Examples:**
 ```bash
-euxis verify-all "Release readiness for v0.0.19"
+euxis verify-all "Release readiness for v0.0.20"
 euxis verify-all "Docs audit" --from-gate 2
 ```
 
@@ -498,7 +498,7 @@ Cross-platform semantic memory system using vector and graph hybrid storage. Man
 
 **Examples:**
 ```bash
-euxis cortex remember 'Deployed v0.0.19 to staging, all tests passed' 'gatekeeper' --type episodic
+euxis cortex remember 'Deployed v0.0.20 to staging, all tests passed' 'gatekeeper' --type episodic
 euxis cortex recall 'auth token' 5 --hybrid
 euxis cortex relate 'JWT implementation' auth-module --relation part_of
 ```
@@ -1089,4 +1089,4 @@ Euxis runs on macOS, Linux, and WSL. Paths adjust to your platform automatically
 
 ---
 
-*Euxis v0.0.19 · [euxis.co](https://euxis.co)*
+*Euxis v0.0.20 · [euxis.co](https://euxis.co)*

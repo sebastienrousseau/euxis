@@ -256,4 +256,4 @@ euxis tester "Test migration on copy of production data"
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

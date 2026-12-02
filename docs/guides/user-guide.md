@@ -4,7 +4,7 @@
 
 **Enterprise Unified eXecution Intelligence System**
 
-Version v0.0.19
+Version v0.0.20
 
 ## Getting Started
 
@@ -324,4 +324,4 @@ euxis health                                # Fleet integrity
 
 ---
 
-Euxis v0.0.19 · [euxis.co](https://euxis.co)
+Euxis v0.0.20 · [euxis.co](https://euxis.co)

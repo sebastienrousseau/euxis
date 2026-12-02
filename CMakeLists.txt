@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(euxis VERSION 0.0.19 LANGUAGES CXX)
+project(euxis VERSION 0.0.20 LANGUAGES CXX)
 
 # euxis::kVersion: the one version the code reports (SARIF, --version,
 # evidence packs, provenance) comes from project(VERSION) above.

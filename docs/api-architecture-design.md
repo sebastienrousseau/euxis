@@ -625,7 +625,7 @@ func main() {
 **Installation:**
 ```toml
 [dependencies]
-euxis-sdk = "v0.0.19"
+euxis-sdk = "v0.0.20"
 tokio = { version = "1.0", features = ["full"] }
 ```
 

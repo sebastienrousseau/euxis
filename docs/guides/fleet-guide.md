@@ -4,7 +4,7 @@
 
 **Enterprise Unified eXecution Intelligence System**
 
-Version v0.0.19
+Version v0.0.20
 
 ---
 
@@ -460,4 +460,4 @@ euxis hooks status                      # Check installation
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

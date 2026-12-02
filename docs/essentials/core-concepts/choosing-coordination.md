@@ -234,4 +234,4 @@ euxis combo run protect "Security review before release"
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*
