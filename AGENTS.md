@@ -37,6 +37,8 @@ without running the release workflow's pull-request dry build.
 ## Commits and pull requests
 
 - Conventional Commits, header 50 characters or fewer, body wrapped at 72.
+  CI fails a longer subject (`scripts/architecture/check_commit_subjects.py`);
+  `scripts/git-hooks/commit-msg` rejects one before it is committed.
 - Bug fixes say problem, cause, fix and how it was verified, and carry
   `Fixes: <sha> ("<subject>")` when a commit introduced the bug.
 - Every commit is signed and signed off (`git commit -s`). Record agent

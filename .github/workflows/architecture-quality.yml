@@ -134,10 +134,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 1
+          # Whole history: the subject check walks the pushed range.
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Branding signature present on HEAD
         run: python3 scripts/architecture/check_commit_branding.py
+      # AGENTS.md: commit subjects are 50 characters or fewer. A pull
+      # request checks all its commits; a push checks what it added.
+      - name: Commit subjects are 50 characters or fewer
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/architecture/check_commit_subjects.py --base "$BASE_SHA" --head "$HEAD_SHA"
