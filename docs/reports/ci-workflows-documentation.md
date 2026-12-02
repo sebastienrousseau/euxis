@@ -1,5 +1,12 @@
 # CI Workflows Documentation (v0.0.3)
 
+> **Historical snapshot (v0.0.3).** None of the workflow files named
+> below exist any more, including the branding check. The workflows in
+> use are in [`.github/workflows/`](../../.github/workflows/):
+> `architecture-quality`, `bencher`, `codeql`, `coverage`, `cpp`, `docs`,
+> `euxis-scan-reusable`, `quality-gates`, `release`, `scorecard`,
+> `supply-chain` and `workflow-lint`.
+
 This document describes the CI/CD workflows and release processes for the Euxis monorepo, generated as part of the multi-repo split preparation.
 
 ## GitHub Actions Workflows

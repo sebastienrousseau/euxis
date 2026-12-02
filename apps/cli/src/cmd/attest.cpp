@@ -2,7 +2,18 @@
 /// @brief Implementation of `euxis attest` and `euxis verify`.
 
 #include "euxis/cli/cmd/attest.hpp"
+
+#include "euxis/attest/bundle.hpp"
+#include "euxis/attest/dsse.hpp"
+#include "euxis/attest/signing.hpp"
+#include "euxis/attest/slsa.hpp"
+#include "euxis/attest/statement.hpp"
+#include "euxis/cache/hash.hpp"
 #include "euxis/cli/exit_codes.hpp"
+#include "euxis/cli/secret_file.hpp"
+#include "euxis/crypto/ed25519.hpp"
+
+#include <nlohmann/json.hpp>
 
 #include <array>
 #include <cstdint>
@@ -14,16 +25,6 @@
 #include <random>
 #include <sstream>
 #include <string>
-
-#include <nlohmann/json.hpp>
-
-#include "euxis/attest/bundle.hpp"
-#include "euxis/attest/dsse.hpp"
-#include "euxis/attest/signing.hpp"
-#include "euxis/attest/slsa.hpp"
-#include "euxis/attest/statement.hpp"
-#include "euxis/cache/hash.hpp"
-#include "euxis/crypto/ed25519.hpp"
 
 namespace euxis::cli::cmd {
 
@@ -42,8 +43,7 @@ auto read_file_bytes(const std::filesystem::path& path)
     return ss.str();
 }
 
-auto write_file(const std::filesystem::path& path, std::string_view data,
-                bool restrict_perms = false) -> bool {
+auto write_file(const std::filesystem::path& path, std::string_view data) -> bool {
     if (path.has_parent_path()) {
         std::error_code ec;
         std::filesystem::create_directories(path.parent_path(), ec);
@@ -53,12 +53,6 @@ auto write_file(const std::filesystem::path& path, std::string_view data,
     f.write(data.data(), static_cast<std::streamsize>(data.size()));
     if (!f.good()) return false;
     f.close();
-    if (restrict_perms) {
-        std::error_code ec;
-        std::filesystem::permissions(path,
-            std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-            std::filesystem::perm_options::replace, ec);
-    }
     return true;
 }
 
@@ -73,6 +67,25 @@ auto random_invocation_id() -> std::string {
 
 auto bytes_to_b64(std::span<const std::byte> data) -> std::string {
     return euxis::attest::base64_encode(data);
+}
+
+// A fresh keypair: <basename>.priv (0600, see write_secret_file) and
+// <basename>.pub, both base64.
+auto write_new_keypair(const std::filesystem::path& basename)
+    -> std::expected<euxis::crypto::Ed25519Keypair, std::string> {
+    auto kp = euxis::crypto::generate_keypair();
+    auto priv_path = basename;
+    priv_path += ".priv";
+    auto pub_path = basename;
+    pub_path += ".pub";
+    const std::span<const std::byte> secret(kp.secret_key.data(), kp.secret_key.size());
+    if (auto saved = write_secret_file(priv_path, bytes_to_b64(secret)); !saved)
+        return std::unexpected(saved.error());
+    const std::span<const std::byte> pub(kp.public_key.data(), kp.public_key.size());
+    if (!write_file(pub_path, bytes_to_b64(pub)))
+        return std::unexpected(pub_path.string());
+    std::println("euxis attest: wrote {} (0600) and {}", priv_path.string(), pub_path.string());
+    return kp;
 }
 
 auto b64_to_bytes(std::string_view b64)
@@ -184,22 +197,12 @@ int cmd_attest(Context& /*ctx*/, const std::vector<std::string>& argv) {
     // Resolve key: either generate or load.
     euxis::crypto::Ed25519Keypair kp{};
     if (!a.keygen_basename.empty()) {
-        kp = euxis::crypto::generate_keypair();
-        auto priv_path = a.keygen_basename; priv_path += ".priv";
-        auto pub_path  = a.keygen_basename; pub_path  += ".pub";
-        if (!write_file(priv_path,
-                bytes_to_b64(std::span<const std::byte>(kp.secret_key.data(), kp.secret_key.size())),
-                /*restrict_perms=*/true)) {
-            std::println(stderr, "euxis attest: failed to write {}", priv_path.string());
+        auto generated = write_new_keypair(a.keygen_basename);
+        if (!generated) {
+            std::println(stderr, "euxis attest: failed to write {}", generated.error());
             return to_int(ExitCode::InfraError);
         }
-        if (!write_file(pub_path,
-                bytes_to_b64(std::span<const std::byte>(kp.public_key.data(), kp.public_key.size())))) {
-            std::println(stderr, "euxis attest: failed to write {}", pub_path.string());
-            return to_int(ExitCode::InfraError);
-        }
-        std::println("euxis attest: wrote {} (0600) and {}",
-                     priv_path.string(), pub_path.string());
+        kp = *generated;
     } else if (!a.key_path.empty()) {
         auto raw = read_file_bytes(a.key_path);
         if (!raw) {
@@ -253,7 +256,7 @@ int cmd_attest(Context& /*ctx*/, const std::vector<std::string>& argv) {
         {"host", "euxis-cli"},
     };
     prov.run_details.metadata.invocation_id = random_invocation_id();
-    prov.run_details.builder.version["euxis"] = "0.1.0";
+    prov.run_details.builder.version["euxis"] = EUXIS_VERSION;
 
     auto stmt = euxis::attest::make_provenance_statement(subj, prov);
 

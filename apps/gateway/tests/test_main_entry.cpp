@@ -51,7 +51,7 @@ void write_min_config(const std::filesystem::path& p) {
     f << R"({
   "listen_address": "127.0.0.1",
   "listen_port": 0,
-  "auth_token": "test-token",
+  "gateway": {"auth": {"token": {"value": "test-token-0123456789"}}},
   "tls_enabled": false
 })";
 }

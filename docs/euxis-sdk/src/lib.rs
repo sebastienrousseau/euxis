@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2024-2026 Sebastien Rousseau · https://sebastienrousseau.com
 
 #![warn(missing_docs)]

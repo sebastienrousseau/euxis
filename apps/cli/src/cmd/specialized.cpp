@@ -195,8 +195,8 @@ int cmd_tui_ex(Context& ctx, const std::vector<std::string>& args, std::istream&
         if (i > 0) sys_body << ", ";
         sys_body << term::dim(providers[i]);
     }
-    
-    term::print_box("EUXIS TERMINAL UI (v0.0.19)", sys_body.str());
+
+    term::print_box("EUXIS TERMINAL UI (" EUXIS_VERSION_TAG ")", sys_body.str());
     std::cout << "\n";
 
     // Determine model selection & initial message

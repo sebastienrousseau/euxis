@@ -34,7 +34,7 @@ Today, though, several things the product promises don't work:
 4. **Detection quality.** The rule engine and taint analysis do substring matching on every node in the code graph (CPG). So one hit is reported on every enclosing node, flows are over- and under-reported, sink locations are whole functions, and fingerprints are unstable (`rule_engine.cpp:176-184`, V).
 5. **Claims ahead of the code.** The README promises:
    - "SOC 2, ISO 27001, NIST … fourteen other frameworks". Only the CWE Top 25 and OWASP Top 10 taxonomies ship. <!-- lint-retracted-ok -->
-   - "Sigstore-signed". Bundles are self-signed Ed25519, with no Fulcio certificate or Rekor transparency log.
+   - "Sigstore-signed". Bundles are self-signed Ed25519, with no Fulcio certificate or Rekor transparency log. <!-- lint-retracted-ok -->
    - SARIF and `--fix` on `check`. Neither works.
 
 **Recommendation:** before adding features, spend one milestone, about 4–6 weeks, on trust. Make verification and the CI contract honest and correct, stop executing scanned code by default, and fix the matching semantics. Every commercial pillar depends on a verifier that verifies, and that is a security product's credibility. After that, the moat is the evidence pipeline, not the analysis engine. Chasing Semgrep or CodeQL on detection depth is a poor return on effort. Becoming the offline, signed evidence layer that sits on top of any scanner, theirs included, is a good one.
@@ -133,7 +133,7 @@ Sources are listed in Appendix B; items marked "unverified" are uncertain.
 | Claim or need | Reality | Severity |
 |---|---|---|
 | 18+ frameworks (README:25) | CWE Top 25 and OWASP Top 10 taxonomies only | High (V) |
-| "Sigstore-signed … verifiable by any sigstore tool" | Self-signed Ed25519; no Fulcio/Rekor (`bundle.hpp:15`: "Rekor is a follow-up") | High |
+| "Sigstore-signed … verifiable by any sigstore tool" | Self-signed Ed25519; no Fulcio/Rekor (`bundle.hpp:15`: "Rekor is a follow-up") | High | <!-- lint-retracted-ok -->
 | Pack "bundled with SARIF + SBOMs + OpenVEX" | `attest` signs one file, with a random invocationId; nothing binds the parts; not reproducible | Medium |
 | Languages | C, C++, Rust, Go, Python, JS/JSX, TS, Java. **`.tsx` silently skipped** (V). No C#, PHP, Ruby, Kotlin, Swift, IaC or Dockerfile | High for the market |
 | Baselines and suppressions | None (`--baseline`, inline ignore) | High |

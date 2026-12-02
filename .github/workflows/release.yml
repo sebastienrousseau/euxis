@@ -197,9 +197,14 @@ jobs:
         run: |
           mkdir -p dist
           BIN="euxis-${EUXIS_VERSION}-${TARGET}"
-          cp cmake-build/apps/cli/euxis-cli "dist/${BIN}"
-          (cd dist && tar -czf "${BIN}.tar.gz" "${BIN}")
-          rm "dist/${BIN}"
+          # The binary and share/euxis/data side by side: the CLI seeds
+          # ~/.euxis/data from it on first run (apps/cli/src/data_seed.cpp).
+          stage=$(mktemp -d)
+          cp cmake-build/apps/cli/euxis-cli "${stage}/${BIN}"
+          mkdir -p "${stage}/share/euxis"
+          git archive --format=tar HEAD data | tar -xf - -C "${stage}/share/euxis"
+          (cd "$stage" && tar -czf "${GITHUB_WORKSPACE}/dist/${BIN}.tar.gz" "${BIN}" share)
+          rm -rf "$stage"
           if [ "$RUNNER_OS" = macOS ]; then DBG="${BIN}.dSYM"; FMT=brew; else DBG="${BIN}.debug"; FMT=apk; fi
           tar -czf "dist/${BIN}-debug.tar.gz" -C cmake-build/apps/cli "$DBG"
           # CycloneDX SBOM of what this archive was built from: the
@@ -219,6 +224,17 @@ jobs:
             echo "sbom=dist/${BIN}.cdx.json"
           } >> "$GITHUB_OUTPUT"
           ls -la dist
+
+      - name: Archive seeds its data on first run
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          t=$(mktemp -d)
+          tar -xzf "$ARCHIVE" -C "$t"
+          HOME="$t/home" "$t/euxis-${EUXIS_VERSION}-${TARGET}" check --help 2>/dev/null
+          test -f "$t/home/.euxis/data/config/playbooks/verify-everything.json"
+          test -f "$t/home/.euxis/data/.euxis-seeded-version"
 
       - name: Install cosign
         if: github.event_name != 'pull_request'
@@ -299,7 +315,7 @@ jobs:
             tar -xzf "$archive" -C retag
             mv "retag/euxis-${EUXIS_VERSION}-linux-${ARCH}" "retag/euxis-${tag}-linux-${ARCH}"
             archive="retag/euxis-${tag}-linux-${ARCH}.tar.gz"
-            (cd retag && tar -czf "euxis-${tag}-linux-${ARCH}.tar.gz" "euxis-${tag}-linux-${ARCH}")
+            (cd retag && tar -czf "euxis-${tag}-linux-${ARCH}.tar.gz" "euxis-${tag}-linux-${ARCH}" share)
           fi
           scripts/release/package-linux.sh "$archive" "$tag" "$ARCH" dist
           for f in dist/*.deb dist/*.rpm; do
@@ -319,9 +335,13 @@ jobs:
           test -z "$(dpkg-deb --field "$DEB" Depends)"
           sudo dpkg -i "$DEB"
           /usr/bin/euxis --version
+          home=$(mktemp -d)
+          HOME="$home" /usr/bin/euxis check --help 2>/dev/null
+          test -f "$home/.euxis/data/config/playbooks/verify-everything.json"
           sudo dpkg -r euxis
           rpm -qip "$RPM"
           rpm -qlp "$RPM" | grep -qx /usr/bin/euxis
+          rpm -qlp "$RPM" | grep -qx /usr/share/euxis/data/config/playbooks/verify-everything.json
           test -z "$(rpm -qp --requires "$RPM" | grep -v '^rpmlib(')"
           mkdir rpm-root
           (cd rpm-root && rpm2cpio "../$RPM" | cpio -idm --quiet)
@@ -500,6 +520,7 @@ jobs:
           tar -xzf "dist/euxis-${EUXIS_VERSION}-linux-arm64.tar.gz" -C ctx/linux/arm64 --strip-components=0
           mv "ctx/linux/amd64/euxis-${EUXIS_VERSION}-linux-amd64" ctx/linux/amd64/euxis
           mv "ctx/linux/arm64/euxis-${EUXIS_VERSION}-linux-arm64" ctx/linux/arm64/euxis
+          test -d ctx/linux/amd64/share/euxis/data && test -d ctx/linux/arm64/share/euxis/data
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0

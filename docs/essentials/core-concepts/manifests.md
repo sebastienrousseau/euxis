@@ -15,7 +15,7 @@ Dispatch manifests are JSON configuration files that define multi-agent task dep
 
 ```bash
 # Deploy from manifest
-euxis-dispatch config/manifests/doc-overhaul.json
+euxis dispatch config/manifests/doc-overhaul.json
 
 # Create a simple manifest
 cat > ${TMPDIR:-/tmp}/review-manifest.json << 'EOF'
@@ -28,7 +28,7 @@ cat > ${TMPDIR:-/tmp}/review-manifest.json << 'EOF'
 }
 EOF
 
-euxis-dispatch ${TMPDIR:-/tmp}/review-manifest.json
+euxis dispatch ${TMPDIR:-/tmp}/review-manifest.json
 ```
 
 ## Manifest Schema
@@ -75,21 +75,21 @@ euxis-dispatch ${TMPDIR:-/tmp}/review-manifest.json
 Agents execute in priority order. P0 completes before P1 starts.
 
 ```bash
-euxis-dispatch manifest.json --mode hierarchical
+euxis dispatch manifest.json --mode hierarchical
 ```
 
 ### Mesh
 All agents execute in parallel regardless of priority.
 
 ```bash
-euxis-dispatch manifest.json --mode mesh
+euxis dispatch manifest.json --mode mesh
 ```
 
 ### Federated
 Agents vote on decisions, useful for consensus-based tasks.
 
 ```bash
-euxis-dispatch manifest.json --mode federated
+euxis dispatch manifest.json --mode federated
 ```
 
 ## Verification Commands
@@ -188,14 +188,14 @@ cat > ~/.euxis/config/manifests/my-workflow.json << 'EOF'
 EOF
 
 # Execute
-euxis-dispatch config/manifests/my-workflow.json
+euxis dispatch config/manifests/my-workflow.json
 ```
 
 ## Monitoring Dispatch
 
 ```bash
 # Watch dispatch progress
-euxis-dispatch manifest.json
+euxis dispatch manifest.json
 
 # Check logs
 ls ${TMPDIR:-/tmp}/euxis_dispatch_*/
@@ -211,4 +211,4 @@ cat ${TMPDIR:-/tmp}/euxis_dispatch_*/agent-name_*.log
 3. **Keep tasks focused**: One clear objective per dispatch
 4. **Test with dry-run**: Preview before executing
 
-**See Also**: [Squads](squads.md), [Playbooks](playbooks.md), [CLI Reference](../reference/cli-reference.md#euxis-dispatch)
+**See Also**: [Squads](squads.md), [Playbooks](playbooks.md), [CLI Reference](../../reference/cli-reference.md#euxis-dispatch)

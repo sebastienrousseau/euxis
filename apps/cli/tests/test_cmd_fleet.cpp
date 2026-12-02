@@ -448,7 +448,7 @@ TEST_F(FleetCmdTest, LoopDefaultOptions) {
 
 TEST_F(FleetCmdTest, PlaybookUsage) {
     auto code = cmd_playbook(ctx_, {});
-    EXPECT_EQ(code, 2);
+    EXPECT_EQ(code, 64);  // usage error
 }
 
 TEST_F(FleetCmdTest, PlaybookMissingFile) {
@@ -469,7 +469,7 @@ TEST_F(FleetCmdTest, PlaybookMissingSteps) {
     manifest["name"] = "test";
     std::ofstream(path) << manifest.dump();
     auto code = cmd_playbook(ctx_, {path});
-    EXPECT_EQ(code, 2); // No evidence collected
+    EXPECT_EQ(code, 1);  // No evidence collected: infrastructure error
 }
 
 TEST_F(FleetCmdTest, PlaybookWithStepMissingAgent) {
@@ -568,7 +568,7 @@ TEST_F(FleetCmdTest, PlaybookCIModeEmptyManifest) {
     auto code = cmd_playbook(ctx_, {path, "--ci"});
     std::cout.rdbuf(old_cout);
 
-    EXPECT_EQ(code, 2); // No evidence
+    EXPECT_EQ(code, 1);  // No evidence: infrastructure error
     auto output = buffer.str();
     auto json_start = output.rfind("\n{");
     if (json_start == std::string::npos) json_start = output.find("{");
@@ -576,7 +576,7 @@ TEST_F(FleetCmdTest, PlaybookCIModeEmptyManifest) {
     auto json_str = (json_start != std::string::npos) ? output.substr(json_start) : output;
     auto parsed = nlohmann::json::parse(json_str, nullptr, false);
     ASSERT_FALSE(parsed.is_discarded()) << "CI output must contain valid JSON";
-    EXPECT_EQ(parsed["exit_code"].get<int>(), 2);
+    EXPECT_EQ(parsed["exit_code"].get<int>(), 1);
 }
 
 // ---- Dispatch command tests ----
@@ -1274,7 +1274,7 @@ TEST_F(FleetCmdTest, EmptyManifestNoBuiltinChecks) {
     auto code = cmd_playbook(ctx_, {path, "--ci", "--mode", "standard"});
     std::cout.rdbuf(old_cout);
 
-    EXPECT_EQ(code, 2) << "Empty manifest should produce exit code 2 (no evidence)";
+    EXPECT_EQ(code, 1) << "Empty manifest: no evidence is an infrastructure error (1)";
 
     auto parsed = parse_ci_artifact(buffer.str());
     if (!parsed.is_discarded() && parsed.contains("builtin_checks")) {
@@ -1702,7 +1702,7 @@ protected:
 
 TEST_F(BenchmarkCompareTest, CompareRequiresManifest) {
     auto code = cmd_playbook(ctx_, {"--compare"});
-    EXPECT_EQ(code, 2) << "--compare without manifest must exit 2";
+    EXPECT_EQ(code, 64) << "--compare without manifest is a usage error";
 }
 
 TEST_F(BenchmarkCompareTest, CompareRunsProduceHistory) {

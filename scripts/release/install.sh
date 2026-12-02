@@ -7,14 +7,16 @@
 #
 # Or to pin a specific version:
 #
-#   curl -fsSL https://.../install.sh | EUXIS_VERSION=v0.0.19 sh
+#   curl -fsSL https://.../install.sh | EUXIS_VERSION=v0.0.20 sh
 #
 # What it does:
-#   1. Detects the platform (linux-amd64 / linux-arm64 / darwin-amd64 / darwin-arm64)
+#   1. Detects the platform (linux-amd64 / linux-arm64 / darwin-arm64)
 #   2. Downloads the matching tarball from the GitHub Release
 #   3. Verifies the SHA-256 against the published checksum file
 #   4. Optionally verifies the cosign keyless signature if `cosign` is on PATH
 #   5. Drops the `euxis` binary into $EUXIS_INSTALL_DIR (default ~/.local/bin)
+#      and its playbooks and agents into ../share/euxis/data beside it,
+#      which euxis copies to ~/.euxis/data on first run
 #
 # Environment knobs:
 #   EUXIS_VERSION       — tag to install (default: latest)
@@ -45,6 +47,8 @@ detect_target() {
         aarch64|arm64) arch_part="arm64" ;;
         *)             die "unsupported architecture: $arch" ;;
     esac
+    [ "$os_part-$arch_part" != darwin-amd64 ] \
+        || die "no build for Intel macOS; build from source (see README)"
     printf '%s-%s' "$os_part" "$arch_part"
 }
 
@@ -72,7 +76,8 @@ main() {
     curl -fsSL -o "$tmp/$archive.sha256" "$base/$archive.sha256"
 
     printf 'euxis-install: verifying sha256\n'
-    (cd "$tmp" && shasum -a 256 -c "$archive.sha256") \
+    if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum"; else sum="shasum -a 256"; fi
+    (cd "$tmp" && $sum -c "$archive.sha256") \
         || die "sha256 check failed"
 
     if [ -z "${EUXIS_NO_VERIFY:-}" ] && command -v cosign >/dev/null 2>&1; then
@@ -91,6 +96,14 @@ main() {
     (cd "$tmp" && tar -xzf "$archive")
     bin="euxis-${EUXIS_VERSION}-${target}"
     install -m 0755 "$tmp/$bin" "$EUXIS_INSTALL_DIR/euxis"
+    if [ -d "$tmp/share/euxis/data" ]; then  # releases before v0.0.20 ship none
+        share="$(dirname "$EUXIS_INSTALL_DIR")/share/euxis"
+        mkdir -p "$share"
+        rm -rf "$share/data.new"
+        cp -R "$tmp/share/euxis/data" "$share/data.new"
+        rm -rf "$share/data"
+        mv "$share/data.new" "$share/data"
+    fi
 
     printf 'euxis-install: done — %s\n' "$EUXIS_INSTALL_DIR/euxis"
     case ":$PATH:" in

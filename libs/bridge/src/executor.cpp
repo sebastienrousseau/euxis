@@ -1,13 +1,14 @@
 #include <euxis/bridge/executor.hpp>
 #include <euxis/bridge/platform.hpp>
+#include <euxis/bridge/sandbox.hpp>
+
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <chrono>
 #include <cstring>
-
-#include <spdlog/spdlog.h>
 
 #if defined(__linux__)
 #include <poll.h>
@@ -36,18 +37,6 @@ constexpr int kPollIntervalMs = 100;
 /// P10-R2: Maximum output buffer size (16 MB).
 constexpr size_t kMaxOutputBytes = 16ULL * 1024 * 1024;
 
-/// P10-R5: Environment variable names that must never be overridden.
-constexpr std::array kDeniedEnvVars = {
-    "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES",
-    "DYLD_LIBRARY_PATH", "PATH", "HOME", "USER", "SHELL",
-};
-
-/// Check whether an env var name is on the deny list.
-[[nodiscard]] auto is_denied_env(const std::string& name) -> bool {
-    return std::any_of(kDeniedEnvVars.begin(), kDeniedEnvVars.end(),
-                       [&](const char* denied) { return name == denied; });
-}
-
 /// Result of a subprocess spawn (shared across platforms).
 struct SpawnResult {
     int exit_code{-1};
@@ -70,6 +59,8 @@ auto safe_spawn(const std::vector<std::string>& argv,
         return std::unexpected("pipe() failed: " + std::string(strerror(errno)));
     }
 
+    auto child_env = envp_for(env_vars);  // S6: allowlisted, built before fork
+
     auto start = std::chrono::steady_clock::now();
     pid_t pid = fork();
 
@@ -86,16 +77,7 @@ auto safe_spawn(const std::vector<std::string>& argv,
         dup2(stdout_pipe[1], STDERR_FILENO);
         close(stdout_pipe[1]);
 
-        // Set environment variables (filtered against deny list)
-        for (const auto& e : env_vars) {
-            auto eq = e.find('=');
-            if (eq != std::string::npos) {
-                auto var_name = e.substr(0, eq);
-                if (!is_denied_env(var_name)) {
-                    setenv(var_name.c_str(), e.substr(eq + 1).c_str(), 1);
-                }
-            }
-        }
+        environ = child_env.pointers.data();  // execvp searches the new PATH
 
         // Build argv for execvp
         std::vector<const char*> c_argv;
@@ -182,16 +164,9 @@ auto safe_spawn_posix(const std::vector<std::string>& argv,
     for (const auto& a : argv) c_argv.push_back(a.c_str());
     c_argv.push_back(nullptr);
 
-    // Build environment: start from current environ, overlay filtered vars
-    std::vector<std::string> env_storage;
+    // S6: an allowlisted environment, not euxis's own (sandbox.cpp).
+    const auto env_storage = child_environment(env_vars);
     std::vector<const char*> c_env;
-    for (char** e = environ; *e; ++e) env_storage.emplace_back(*e);
-    for (const auto& e : env_vars) {
-        auto eq = e.find('=');
-        if (eq != std::string::npos && !is_denied_env(e.substr(0, eq))) {
-            env_storage.push_back(e);
-        }
-    }
     for (const auto& s : env_storage) c_env.push_back(s.c_str());
     c_env.push_back(nullptr);
 
@@ -256,6 +231,33 @@ auto safe_spawn_posix(const std::vector<std::string>& argv,
 
 }  // namespace
 
+#ifdef __linux__
+namespace {
+
+// The absolute path a runtime printed, if it names a regular file.
+auto printed_path(std::string text) -> std::filesystem::path {
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+        text.pop_back();
+    std::error_code ec;
+    std::filesystem::path path{text};
+    if (!path.is_absolute() || !std::filesystem::is_regular_file(path, ec))
+        return {};
+    return path;
+}
+
+}  // namespace
+
+auto real_runtime(const std::filesystem::path& program, bool python) -> std::filesystem::path {
+    const char* code = python ? "import sys; print(sys.executable)" : "process.execPath";
+    const std::vector<std::string> argv{program.string(), python ? "-c" : "-p", code};
+    const auto probe = safe_spawn(argv, {}, 10);
+    if (!probe || probe->exit_code != 0)
+        return program;
+    const auto real = printed_path(probe->stdout_output);
+    return real.empty() ? program : real;
+}
+#endif
+
 SkillExecutor::SkillExecutor(std::optional<SkillExecutionPolicy> policy)
     : policy_(std::move(policy)) {}
 
@@ -266,57 +268,34 @@ auto SkillExecutor::run(const BridgedSkill& skill)
 
     auto env = build_env(skill);
 
-    auto platform = detect_platform();
-    if (platform.has_nsjail && policy_) {
+    // S5: a policy is a promise of a sandbox; without nsjail, refuse.
+    if (policy_ && !detect_platform().has_nsjail) {
+        return std::unexpected("skill '" + skill.name +
+                               "' has a sandbox policy but nsjail is not installed; "
+                               "refusing to run it unsandboxed");
+    }
+    if (policy_) {
         spdlog::info("Running skill '{}' in nsjail sandbox", skill.name);
-        return spawn_sandboxed(skill.entrypoint, env);
+        return spawn_sandboxed(skill, env);
     }
 
     spdlog::info("Running skill '{}' directly", skill.name);
     return spawn_direct(skill.entrypoint, env);
 }
 
-auto SkillExecutor::spawn_sandboxed(
-    const std::filesystem::path& entrypoint,
-    const std::vector<std::string>& env
-) -> std::expected<ExecutionResult, std::string> {
+auto SkillExecutor::spawn_sandboxed(const BridgedSkill& skill, const std::vector<std::string>& env)
+    -> std::expected<ExecutionResult, std::string> {
 #ifdef __linux__
-    auto runtime = runtime_command(
-        entrypoint.extension().string() == ".py" ? "python" : "node"
-    );
-
-    // Build nsjail argv safely (no shell)
-    std::vector<std::string> argv = {"nsjail", "--mode", "o"};
-
-    argv.push_back("--time_limit");
-    argv.push_back(std::to_string(policy_ ? policy_->resources.timeout_seconds : 20u));
-
-    argv.push_back("--rlimit_as");
-    argv.push_back(std::to_string(policy_ ? policy_->resources.memory_mb : 256u));
-
-    argv.push_back("--chroot");
-    argv.push_back("/");
-
-    if (policy_ && policy_->filesystem.read_only) {
-        argv.push_back("--disable_proc");
-    }
-
-    if (policy_ && policy_->network.deny_all) {
-        argv.push_back("--disable_clone_newnet");
-        argv.push_back("0");
-    }
-
-    for (const auto& e : env) {
-        argv.push_back("--env");
-        argv.push_back(e);
-    }
-
-    argv.push_back("--");
-    argv.push_back(runtime);
-    argv.push_back(entrypoint.string());
-
-    const int timeout = policy_ ? static_cast<int>(policy_->resources.timeout_seconds) : 60;
-    auto result = safe_spawn(argv, {}, timeout);
+    // nsjail execv()s without a PATH search: resolve the runtime first,
+    // then see through a version manager's shim to the real interpreter.
+    const bool python = skill.entrypoint.extension() == ".py";
+    const auto on_path = resolve_program(runtime_command(python ? "python" : "node"));
+    if (on_path.empty())
+        return std::unexpected("no runtime found for skill '" + skill.name + "'");
+    const auto program = real_runtime(on_path, python);
+    const auto argv = nsjail_arguments(*policy_, skill.source_dir, program, skill.entrypoint,
+                                       child_environment(env));
+    auto result = safe_spawn(argv, {}, static_cast<int>(policy_->resources.timeout_seconds));
     if (!result) return std::unexpected(result.error());
 
     return ExecutionResult{
@@ -326,7 +305,7 @@ auto SkillExecutor::spawn_sandboxed(
         .duration = result->duration,
     };
 #else
-    (void)entrypoint;
+    (void)skill;
     (void)env;
     return std::unexpected("Sandboxed execution requires Linux");
 #endif

@@ -2,30 +2,12 @@
 /// @brief Implementation of `euxis scan`.
 
 #include "euxis/cli/cmd/scan.hpp"
-#include "euxis/cli/exit_codes.hpp"
-#include "euxis/cli/sarif.hpp"
-
-#include <algorithm>
-#include <array>
-#include <expected>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <mutex>
-#include <optional>
-#include <print>
-#include <sstream>
-#include <string>
-#include <memory>
-#include <thread>
-#include <unordered_set>
-#include <vector>
-
-#include <nlohmann/json.hpp>
 
 #include "euxis/cache/hash.hpp"
 #include "euxis/cache/key.hpp"
 #include "euxis/cache/store.hpp"
+#include "euxis/cli/exit_codes.hpp"
+#include "euxis/cli/sarif.hpp"
 #include "euxis/cpg/builder.hpp"
 #include "euxis/cpg/ddg.hpp"
 #include "euxis/ensemble/deterministic.hpp"
@@ -37,9 +19,29 @@
 #include "euxis/scan/rule_engine.hpp"
 #include "euxis/scan/rule_loader.hpp"
 #include "euxis/security/finding.hpp"
+#include "euxis/security/finding_json.hpp"
 #include "euxis/taint/analyzer.hpp"
 #include "euxis/taint/builtin_specs.hpp"
 #include "euxis/taint/spec.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <expected>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <print>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <unordered_set>
+#include <vector>
 
 namespace euxis::cli::cmd {
 
@@ -54,6 +56,7 @@ struct ScanArgs {
     std::optional<euxis::parse::Language> language_filter;
     euxis::security::Severity fail_on{euxis::security::Severity::High};
     std::size_t max_files{10'000};
+    std::size_t max_file_bytes{4 * 1024 * 1024};  ///< larger files are skipped (S12)
 
     /// libs/taint forward-DDG analyzer toggle. Default: on.
     bool run_taint{true};
@@ -110,6 +113,33 @@ auto parse_severity_token(std::string_view s)
     return sev;
 }
 
+// A whole decimal number, or nullopt.
+auto parse_count(std::string_view text) -> std::optional<std::size_t> {
+    std::size_t n = 0;
+    const auto* end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(text.data(), end, n);
+    if (text.empty() || ec != std::errc{} || ptr != end)
+        return std::nullopt;
+    return n;
+}
+
+// --max-files=<n> and --max-file-bytes=<n>; nullopt for any other flag.
+auto parse_limit(std::string_view s, ScanArgs& a)
+    -> std::optional<std::expected<void, std::string>> {
+    using Limit = std::pair<std::string_view, std::size_t ScanArgs::*>;
+    for (const auto& [prefix, field] : {Limit{"--max-files=", &ScanArgs::max_files},
+                                        Limit{"--max-file-bytes=", &ScanArgs::max_file_bytes}}) {
+        if (!s.starts_with(prefix))
+            continue;
+        const auto n = parse_count(s.substr(prefix.size()));
+        if (!n)
+            return std::unexpected(std::string{prefix} + "<n>: invalid integer");
+        a.*field = *n;
+        return std::expected<void, std::string>{};
+    }
+    return std::nullopt;
+}
+
 auto parse_args(const std::vector<std::string>& argv)
     -> std::expected<ScanArgs, std::string> {
     ScanArgs a;
@@ -156,11 +186,9 @@ auto parse_args(const std::vector<std::string>& argv)
             a.fail_on = *sev;
             continue;
         }
-        if (s.starts_with("--max-files=")) {
-            try { a.max_files = std::stoul(s.substr(12)); }
-            catch (...) {
-                return std::unexpected("--max-files=<n>: invalid integer");
-            }
+        if (auto limit = parse_limit(s, a)) {
+            if (!*limit)
+                return std::unexpected(limit->error());
             continue;
         }
         if (s == "--help" || s == "-h") return std::unexpected("__help__");
@@ -178,41 +206,6 @@ auto parse_args(const std::vector<std::string>& argv)
     return a;
 }
 
-void print_help() {
-    std::println("Usage: euxis scan [target] --rules=<path> [options]");
-    std::println("");
-    std::println("Applies OpenGrep / Semgrep-format YAML rule packs to the");
-    std::println("target directory (default: cwd). Walks the tree, parses each");
-    std::println("supported file, projects the AST to a Code Property Graph, and");
-    std::println("runs each rule's pattern against every node's source bytes.");
-    std::println("");
-    std::println("Options:");
-    std::println("  --rules=<path>       YAML rule pack (repeatable; optional if --taint is on)");
-    std::println("  --taint              Run the forward-DDG taint analyzer (default: on)");
-    std::println("  --no-taint           Disable the taint analyzer");
-    std::println("  --reach              Annotate findings with reachability taxa (default: on)");
-    std::println("  --no-reach           Disable reachability annotation");
-    std::println("  --ensemble           Run libs/ensemble multi-verifier quorum (default: off)");
-    std::println("  --no-ensemble        (explicit) disable ensemble");
-    std::println("  --cache              Use the incremental scan cache (default: on)");
-    std::println("  --no-cache           Disable the cache (every file re-parsed)");
-    std::println("  --cache-db=<path>    Override the cache database location");
-    std::println("  --parallel           Scan files in parallel across worker threads (default: on)");
-    std::println("  --no-parallel        Disable parallelism (single-threaded scan)");
-    std::println("  --sarif=<path>       SARIF 2.1.0 output (default: euxis-scan.sarif.json)");
-    std::println("  --no-sarif           Skip SARIF emission (text summary only)");
-    std::println("  --language=<lang>    Restrict to one language (c, cpp, rust, ...)");
-    std::println("  --fail-on=<sev>      Severity threshold for blocking exit code 3");
-    std::println("                       (critical | high | medium | low | info | none; default: high)");
-    std::println("  --max-files=<n>      Cap on files scanned (default: 10000)");
-    std::println("  --quiet              Print only the summary line");
-    std::println("");
-    std::println("Exit codes:");
-    std::println("  0  no findings at or above --fail-on");
-    std::println("  1  infra error");
-    std::println("  2  advisory findings (below --fail-on)");
-    std::println("  3  blocking findings (at or above --fail-on)");
-}
 
 auto should_skip(const std::filesystem::path& relative) -> bool {
     for (const auto& seg : relative) {
@@ -251,88 +244,28 @@ struct ScanContext {
 
 // ---- Cache-side helpers ---------------------------------------------------
 
-/// Minimal JSON serialisation of the subset of Finding fields we
-/// round-trip through the scan cache. The full canonical Finding
-/// carries fixes, ensemble votes, related_locations, etc.; for the
-/// v0.0.3 cache we keep only what `euxis scan` produces and what
-/// SARIF emission needs.
-auto serialize_findings(const std::vector<euxis::security::Finding>& findings)
-    -> std::string {
+/// The cache stores each Finding whole (to_json), so a warm run
+/// writes the same SARIF as a cold one.
+auto serialize_findings(const std::vector<euxis::security::Finding>& findings) -> std::string {
     nlohmann::json arr = nlohmann::json::array();
-    for (const auto& f : findings) {
-        nlohmann::json item;
-        item["rule_id"]            = f.rule_id;
-        item["message"]            = f.message;
-        item["severity"]           = static_cast<int>(f.severity);
-        item["confidence"]         = static_cast<int>(f.confidence);
-        item["stable_fingerprint"] = f.stable_fingerprint;
-        item["primary_location"]   = {
-            {"path",         f.primary_location.path},
-            {"start_row",    f.primary_location.start_line},
-            {"start_column", f.primary_location.start_column},
-            {"end_row",      f.primary_location.end_line},
-            {"end_column",   f.primary_location.end_column},
-        };
-        if (f.cwe.has_value()) {
-            item["cwe"] = f.cwe->id;
-        }
-        item["owasp"]            = static_cast<int>(f.owasp);
-        item["compliance_taxa"]  = f.compliance_taxa;
-        arr.push_back(std::move(item));
-    }
-    nlohmann::json doc;
-    doc["findings"] = std::move(arr);
-    return doc.dump();
+    for (const auto& f : findings)
+        arr.push_back(euxis::security::to_json(f));
+    return nlohmann::json{{"findings", std::move(arr)}}.dump();
 }
 
+/// The cached findings, or nullopt when the entry cannot be read: a
+/// corrupt entry is a cache miss, never "no findings".
 auto deserialize_findings(const std::string& json_str)
-    -> std::vector<euxis::security::Finding> {
+    -> std::optional<std::vector<euxis::security::Finding>> {
+    const auto doc = nlohmann::json::parse(json_str, nullptr, /*allow_exceptions=*/false);
+    if (!doc.is_object() || !doc.contains("findings") || !doc["findings"].is_array())
+        return std::nullopt;
     std::vector<euxis::security::Finding> out;
-    try {
-        auto doc = nlohmann::json::parse(json_str);
-        if (!doc.contains("findings") || !doc["findings"].is_array()) return out;
-        for (const auto& item : doc["findings"]) {
-            if (!item.is_object()) continue;
-            euxis::security::Finding f;
-            f.rule_id            = item.value("rule_id", "");
-            f.message            = item.value("message", "");
-            f.severity           = static_cast<euxis::security::Severity>(
-                                    item.value("severity",
-                                        static_cast<int>(euxis::security::Severity::Medium)));
-            f.confidence         = static_cast<euxis::security::Confidence>(
-                                    item.value("confidence",
-                                        static_cast<int>(euxis::security::Confidence::Probable)));
-            f.stable_fingerprint = item.value("stable_fingerprint", "");
-            if (item.contains("cwe") && item["cwe"].is_string()) {
-                f.cwe = euxis::security::CweRef{
-                    .id = item["cwe"].get<std::string>(),
-                    .short_name = "",
-                };
-            }
-            f.owasp = static_cast<euxis::security::OwaspCategory>(
-                          item.value("owasp",
-                              static_cast<int>(euxis::security::OwaspCategory::None)));
-            if (item.contains("primary_location") &&
-                item["primary_location"].is_object()) {
-                const auto& loc = item["primary_location"];
-                f.primary_location.path         = loc.value("path", "");
-                f.primary_location.start_line   = loc.value("start_row",    0);
-                f.primary_location.start_column = loc.value("start_column", 0);
-                f.primary_location.end_line     = loc.value("end_row",      0);
-                f.primary_location.end_column   = loc.value("end_column",   0);
-            }
-            if (item.contains("compliance_taxa") &&
-                item["compliance_taxa"].is_array()) {
-                for (const auto& t : item["compliance_taxa"]) {
-                    if (t.is_string()) f.compliance_taxa.push_back(t.get<std::string>());
-                }
-            }
-            out.push_back(std::move(f));
-        }
-    } catch (...) {
-        // Cache deserialisation failures are non-fatal — caller
-        // falls back to a fresh scan.
-        (void)0;  // swallowed: best-effort
+    for (const auto& item : doc["findings"]) {
+        auto f = euxis::security::finding_from_json(item);
+        if (!f)
+            return std::nullopt;
+        out.push_back(std::move(*f));
     }
     return out;
 }
@@ -343,7 +276,7 @@ auto compute_ruleset_hash(const ScanArgs& args,
                           const std::vector<euxis::scan::RulePack>& packs)
     -> std::string {
     euxis::cache::Hasher h;
-    h.update(std::string_view{"v0.0.3"});
+    h.update(euxis::kVersion);  // a new release invalidates the cache
     h.update(std::string_view{args.run_taint ? "taint" : "no-taint"});
     h.update(std::string_view{args.run_reach ? "reach" : "no-reach"});
     h.update(std::string_view{args.run_ensemble ? "ensemble" : "no-ensemble"});
@@ -351,14 +284,8 @@ auto compute_ruleset_hash(const ScanArgs& args,
         h.update(std::string_view{
             euxis::parse::language_str(*args.language_filter)});
     }
-    for (const auto& pack : packs) {
-        h.update(std::string_view{pack.name});
-        for (const auto& rule : pack.rules) {
-            h.update(std::string_view{rule.id});
-            h.update(std::string_view{rule.message});
-            h.update(std::string_view{rule.pattern.text});
-        }
-    }
+    for (const auto& pack : packs)
+        h.update(euxis::scan::canonical_text(pack));
     return h.finalize();
 }
 
@@ -387,6 +314,23 @@ struct FileScanResult {
 /// thread-safety mode, so concurrent get/put from multiple worker
 /// threads is safe. Everything else is local to this call and
 /// returned by value.
+// The cached findings for `file` at `content_hash`, or nullopt on a
+// miss, an unreadable entry, or no cache.
+auto cached_findings(const std::filesystem::path& file, const std::string& content_hash,
+                     const std::string& ruleset_hash, euxis::cache::ScanCache* cache)
+    -> std::optional<std::vector<euxis::security::Finding>> {
+    if (cache == nullptr || content_hash.empty())
+        return std::nullopt;
+    const euxis::cache::KeyInputs k{.file = file,
+                                    .content_hash = content_hash,
+                                    .ruleset_hash = ruleset_hash,
+                                    .tool_version = EUXIS_VERSION};
+    auto cached = cache->get(euxis::cache::compose_key(k));
+    if (!cached || !*cached)
+        return std::nullopt;
+    return deserialize_findings((*cached)->findings_json);
+}
+
 auto scan_file_compute(const std::filesystem::path& file,
                        const ScanArgs& args,
                        const std::vector<euxis::scan::RulePack>& packs,
@@ -401,24 +345,12 @@ auto scan_file_compute(const std::filesystem::path& file,
     }
 
     // ---- Cache lookup --------------------------------------------------
-    std::string content_hash_str;
-    if (args.use_cache && cache != nullptr) {
-        auto content_hash = euxis::cache::hash_file(file);
-        if (content_hash) {
-            content_hash_str = *content_hash;
-            euxis::cache::KeyInputs k{
-                .file         = file,
-                .content_hash = content_hash_str,
-                .ruleset_hash = ruleset_hash,
-                .tool_version = "0.0.3",
-            };
-            auto cached = cache->get(euxis::cache::compose_key(k));
-            if (cached && *cached) {
-                out.findings = deserialize_findings((*cached)->findings_json);
-                out.outcome  = FileScanResult::Outcome::CacheHit;
-                return out;
-            }
-        }
+    const std::string content_hash_str =
+        args.use_cache && cache != nullptr ? euxis::cache::hash_file(file).value_or("") : "";
+    if (auto hit = cached_findings(file, content_hash_str, ruleset_hash, cache)) {
+        out.findings = std::move(*hit);
+        out.outcome = FileScanResult::Outcome::CacheHit;
+        return out;
     }
 
     // ---- Cache miss / disabled: do the real work ---------------------
@@ -470,10 +402,10 @@ auto scan_file_compute(const std::filesystem::path& file,
     // ---- Cache store for next time ----------------------------------
     if (args.use_cache && cache != nullptr && !content_hash_str.empty()) {
         euxis::cache::KeyInputs k{
-            .file         = file,
+            .file = file,
             .content_hash = content_hash_str,
             .ruleset_hash = ruleset_hash,
-            .tool_version = "0.0.3",
+            .tool_version = EUXIS_VERSION,
         };
         euxis::cache::CacheEntry e;
         e.findings_json = serialize_findings(out.findings);
@@ -518,41 +450,49 @@ void merge_file_result(ScanContext& ctx, FileScanResult&& r) {
 /// Runs serially because the filesystem walk itself is not the
 /// hot path; the parallelism lives downstream in the per-file
 /// scan loop.
-auto collect_target_files(const ScanArgs& args)
-    -> std::expected<std::vector<std::filesystem::path>, std::string> {
-    namespace fs = std::filesystem;
-    std::vector<fs::path> files;
-
-    if (!fs::exists(args.target)) {
-        return std::unexpected("scan target does not exist: " + args.target.string());
-    }
-
-    if (fs::is_regular_file(args.target)) {
-        files.push_back(args.target);
-        return files;
-    }
-
+// A regular file (links are never followed out of the target) of at
+// most --max-file-bytes; a larger one is reported on stderr, not read.
+auto admit_file(const std::filesystem::directory_entry& entry, const ScanArgs& args) -> bool {
     std::error_code ec;
-    fs::recursive_directory_iterator it(
-        args.target,
-        fs::directory_options::skip_permission_denied,
-        ec);
-    if (ec) {
+    if (!std::filesystem::is_regular_file(entry.symlink_status(ec)))
+        return false;
+    const auto size = entry.file_size(ec);
+    if (ec || size <= args.max_file_bytes)
+        return !ec;
+    std::println(stderr, "euxis scan: skipping {} ({} bytes, over --max-file-bytes={})",
+                 entry.path().string(), size, args.max_file_bytes);
+    return false;
+}
+
+// Every admitted file under the target directory, up to --max-files.
+auto walk_files(const ScanArgs& args)
+    -> std::expected<std::vector<std::filesystem::path>, std::string> {
+    std::error_code ec;
+    std::filesystem::recursive_directory_iterator it(
+        args.target, std::filesystem::directory_options::skip_permission_denied, ec);
+    if (ec)
         return std::unexpected("scan target walk: " + ec.message());
-    }
-    fs::recursive_directory_iterator end;
-    for (; it != end; it.increment(ec)) {
+    std::vector<std::filesystem::path> files;
+    for (; it != std::filesystem::recursive_directory_iterator{} && files.size() < args.max_files;
+         it.increment(ec)) {
         if (ec) { ec.clear(); continue; }
-        if (files.size() >= args.max_files) break;
-        auto rel = it->path().lexically_relative(args.target);
-        if (should_skip(rel)) {
+        if (should_skip(it->path().lexically_relative(args.target))) {
             if (it->is_directory(ec)) it.disable_recursion_pending();
             continue;
         }
-        if (fs::is_regular_file(it->symlink_status(ec)))  // never follow links out
+        if (admit_file(*it, args))
             files.push_back(it->path());
     }
     return files;
+}
+
+auto collect_target_files(const ScanArgs& args)
+    -> std::expected<std::vector<std::filesystem::path>, std::string> {
+    if (!std::filesystem::exists(args.target))
+        return std::unexpected("scan target does not exist: " + args.target.string());
+    if (std::filesystem::is_regular_file(args.target))
+        return std::vector<std::filesystem::path>{args.target};
+    return walk_files(args);
 }
 
 auto walk_target(ScanContext& ctx, const ScanArgs& args)
@@ -626,22 +566,118 @@ auto severity_rank(euxis::security::Severity s) noexcept -> int {
     return static_cast<int>(s);
 }
 
+/// Findings at or above `threshold`; a threshold of none blocks nothing.
 auto count_at_or_above(const std::vector<euxis::security::Finding>& findings,
                        euxis::security::Severity threshold) -> std::size_t {
-    std::size_t n = 0;
-    for (const auto& f : findings) {
-        if (severity_rank(f.severity) >= severity_rank(threshold)) ++n;
+    if (threshold == euxis::security::Severity::None)
+        return 0;
+    return static_cast<std::size_t>(std::ranges::count_if(findings, [&](const auto& f) {
+        return severity_rank(f.severity) >= severity_rank(threshold);
+    }));
+}
+
+auto default_cache_db() -> std::filesystem::path {
+    if (const char* xdg = std::getenv("XDG_CACHE_HOME"); xdg != nullptr && *xdg != '\0')
+        return std::filesystem::path{xdg} / "euxis" / "scan-cache.sqlite";
+    if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0')
+        return std::filesystem::path{home} / ".cache" / "euxis" / "scan-cache.sqlite";
+    return std::filesystem::temp_directory_path() / "euxis-scan-cache.sqlite";
+}
+
+// Open the cache before the walk; an unavailable cache only disables it.
+void open_cache(ScanContext& ctx, const ScanArgs& a) {
+    ctx.ruleset_hash = compute_ruleset_hash(a, ctx.packs);
+    const auto db = a.cache_db.empty() ? default_cache_db() : a.cache_db;
+    auto opened = euxis::cache::ScanCache::open(db);
+    if (!opened) {
+        std::println(stderr, "euxis scan: cache disabled ({}): {}", db.string(),
+                     opened.error().message);
+        return;
     }
-    return n;
+    ctx.cache = std::make_unique<euxis::cache::ScanCache>(std::move(*opened));
+}
+
+// After the walk, so verifiers see every finding from every engine.
+void run_ensemble(ScanContext& ctx) {
+    std::vector<euxis::ensemble::VerifierPtr> verifiers{
+        std::make_shared<euxis::ensemble::DeterministicVerifier>("euxis-deterministic-a"),
+        std::make_shared<euxis::ensemble::DeterministicVerifier>(
+            "euxis-deterministic-b",
+            [](const euxis::ensemble::VoteRequest& r) {
+                return r.severity >= euxis::security::Severity::Medium;
+            }),
+    };
+    euxis::ensemble::EnsembleConfig cfg;
+    cfg.quorum = 2;
+    auto er = euxis::ensemble::verify(std::move(ctx.findings), verifiers, cfg);
+    ctx.findings = std::move(er.findings);
+    ctx.ensemble_confirmed = er.stats.confirmed;
+    ctx.ensemble_rejected = er.stats.rejected;
+}
+
+// Load the rule packs, walk the target and run the ensemble.
+auto execute_scan(ScanContext& ctx, const ScanArgs& a) -> std::expected<void, std::string> {
+    for (const auto& rf : a.rule_files) {
+        auto pack = euxis::scan::load_rules_file(rf);
+        if (!pack)
+            return std::unexpected(euxis::scan::describe(pack.error()));
+        ctx.packs.push_back(std::move(*pack));
+    }
+    if (a.use_cache)
+        open_cache(ctx, a);
+    if (auto walked = walk_target(ctx, a); !walked)
+        return walked;
+    if (a.run_ensemble && !ctx.findings.empty())
+        run_ensemble(ctx);
+    return {};
+}
+
+auto write_sarif(const ScanContext& ctx, const ScanArgs& a) -> bool {
+    std::ofstream out(a.sarif_output);
+    if (!out.is_open())
+        return false;
+    out << findings_to_sarif(ctx.findings).dump(2) << "\n";
+    return true;
+}
+
+void print_summary(const ScanContext& ctx, const ScanArgs& a, std::size_t blocking) {
+    std::println(
+        "euxis scan: scanned {} file(s) [{} skipped, {} parse failures, "
+        "{} cache hits, {} cache misses], "
+        "{} rule pack(s), {} finding(s) ({} rule, {} taint from {} flow(s); "
+        "ensemble: {} confirmed / {} rejected; "
+        "{} at/above {})",
+        ctx.files_scanned, ctx.files_skipped, ctx.parse_failures, ctx.cache_hits, ctx.cache_misses,
+        ctx.packs.size(), ctx.findings.size(), ctx.rule_findings, ctx.taint_findings,
+        ctx.taint_flows, ctx.ensemble_confirmed, ctx.ensemble_rejected, blocking,
+        euxis::security::severity_label(a.fail_on));
+    if (a.emit_sarif) {
+        std::println("euxis scan: SARIF written to {}", a.sarif_output.string());
+    }
 }
 
 } // namespace
+
+auto run_gate_scan(const std::filesystem::path& target, euxis::security::Severity fail_on)
+    -> std::expected<GateScan, std::string> {
+    ScanArgs a;
+    a.target = target;
+    a.emit_sarif = false;
+    a.quiet = true;
+    a.fail_on = fail_on;
+    ScanContext ctx;
+    if (auto ran = execute_scan(ctx, a); !ran)
+        return std::unexpected(ran.error());
+    return GateScan{.sarif = findings_to_sarif(ctx.findings),
+                    .findings = ctx.findings.size(),
+                    .blocking = count_at_or_above(ctx.findings, fail_on)};
+}
 
 int cmd_scan(Context& /*ctx*/, const std::vector<std::string>& argv) {
     auto parsed = parse_args(argv);
     if (!parsed) {
         if (parsed.error() == "__help__") {
-            print_help();
+            print_scan_help();
             return to_int(ExitCode::Success);
         }
         std::println(stderr, "euxis scan: {}", parsed.error());
@@ -650,116 +686,19 @@ int cmd_scan(Context& /*ctx*/, const std::vector<std::string>& argv) {
     const ScanArgs& a = *parsed;
 
     ScanContext ctx;
-    for (const auto& rf : a.rule_files) {
-        auto pack = euxis::scan::load_rules_file(rf);
-        if (!pack) {
-            std::println(stderr, "euxis scan: {}: {}",
-                rf.string(), pack.error().message);
-            return to_int(ExitCode::InfraError);
-        }
-        ctx.packs.push_back(std::move(*pack));
-    }
-
-    // Open the scan cache before any file is walked so the
-    // ruleset hash is computed once and reused per file.
-    if (a.use_cache) {
-        ctx.ruleset_hash = compute_ruleset_hash(a, ctx.packs);
-        std::filesystem::path db = a.cache_db;
-        if (db.empty()) {
-            const char* xdg = std::getenv("XDG_CACHE_HOME");
-            if (xdg != nullptr && *xdg != '\0') {
-                db = std::filesystem::path{xdg} / "euxis" / "scan-cache.sqlite";
-            } else if (const char* home = std::getenv("HOME");
-                        home != nullptr && *home != '\0') {
-                db = std::filesystem::path{home} / ".cache" / "euxis"
-                     / "scan-cache.sqlite";
-            } else {
-                db = std::filesystem::temp_directory_path() /
-                     "euxis-scan-cache.sqlite";
-            }
-        }
-        auto opened = euxis::cache::ScanCache::open(db);
-        if (opened) {
-            ctx.cache = std::make_unique<euxis::cache::ScanCache>(
-                std::move(*opened));
-        } else {
-            // Cache unavailability is non-fatal — we just skip
-            // caching and continue.
-            std::println(stderr,
-                "euxis scan: cache disabled ({}): {}",
-                db.string(), opened.error().message);
-        }
-    }
-
-    auto walked = walk_target(ctx, a);
-    if (!walked) {
-        std::println(stderr, "euxis scan: {}", walked.error());
+    if (auto ran = execute_scan(ctx, a); !ran) {
+        std::println(stderr, "euxis scan: {}", ran.error());
         return to_int(ExitCode::InfraError);
     }
-
-    // Ensemble verification — runs after walk so verifiers see
-    // every finding from every engine.
-    if (a.run_ensemble && !ctx.findings.empty()) {
-        std::vector<euxis::ensemble::VerifierPtr> verifiers{
-            std::make_shared<euxis::ensemble::DeterministicVerifier>(
-                "euxis-deterministic-a"),
-            std::make_shared<euxis::ensemble::DeterministicVerifier>(
-                "euxis-deterministic-b",
-                [](const euxis::ensemble::VoteRequest& r) {
-                    return r.severity >= euxis::security::Severity::Medium;
-                }),
-        };
-        euxis::ensemble::EnsembleConfig cfg;
-        cfg.quorum = 2;
-        auto er = euxis::ensemble::verify(
-            std::move(ctx.findings), verifiers, cfg);
-        ctx.findings           = std::move(er.findings);
-        ctx.ensemble_confirmed = er.stats.confirmed;
-        ctx.ensemble_rejected  = er.stats.rejected;
+    if (a.emit_sarif && !write_sarif(ctx, a)) {
+        std::println(stderr, "euxis scan: cannot write SARIF to {}", a.sarif_output.string());
+        return to_int(ExitCode::InfraError);
     }
-
-    // SARIF emission.
-    if (a.emit_sarif) {
-        auto json = findings_to_sarif(ctx.findings, "0.0.3");
-        std::ofstream out(a.sarif_output);
-        if (!out.is_open()) {
-            std::println(stderr,
-                "euxis scan: cannot write SARIF to {}",
-                a.sarif_output.string());
-            return to_int(ExitCode::InfraError);
-        }
-        out << json.dump(2) << "\n";
-    }
-
-    // Text summary.
     if (!a.quiet) {
         for (const auto& f : ctx.findings) print_finding(f);
     }
-
-    std::size_t blocking = count_at_or_above(ctx.findings, a.fail_on);
-    std::println(
-        "euxis scan: scanned {} file(s) [{} skipped, {} parse failures, "
-        "{} cache hits, {} cache misses], "
-        "{} rule pack(s), {} finding(s) ({} rule, {} taint from {} flow(s); "
-        "ensemble: {} confirmed / {} rejected; "
-        "{} at/above {})",
-        ctx.files_scanned,
-        ctx.files_skipped,
-        ctx.parse_failures,
-        ctx.cache_hits,
-        ctx.cache_misses,
-        ctx.packs.size(),
-        ctx.findings.size(),
-        ctx.rule_findings,
-        ctx.taint_findings,
-        ctx.taint_flows,
-        ctx.ensemble_confirmed,
-        ctx.ensemble_rejected,
-        blocking,
-        euxis::security::severity_label(a.fail_on));
-    if (a.emit_sarif) {
-        std::println("euxis scan: SARIF written to {}", a.sarif_output.string());
-    }
+    const std::size_t blocking = count_at_or_above(ctx.findings, a.fail_on);
+    print_summary(ctx, a, blocking);
 
     if (blocking > 0) return to_int(ExitCode::BlockingFindings);
     if (!ctx.findings.empty()) return to_int(ExitCode::AdvisoryFindings);

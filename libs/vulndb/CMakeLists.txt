@@ -4,6 +4,7 @@ euxis_add_library(euxis-vulndb-cpp
     src/enricher.cpp
   DEPS
     euxis-sbom-cpp
+    euxis-network-cpp
     nlohmann_json::nlohmann_json
     httplib::httplib
   TEST_SOURCES

@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
-project(euxis VERSION 0.0.19 LANGUAGES CXX)
+project(euxis VERSION 0.0.20 LANGUAGES CXX)
+
+# euxis::kVersion: the one version the code reports (SARIF, --version,
+# evidence packs, provenance) comes from project(VERSION) above.
+configure_file(cmake/version.hpp.in ${CMAKE_BINARY_DIR}/generated/euxis/version.hpp @ONLY)
+include_directories(${CMAKE_BINARY_DIR}/generated)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,9 +36,6 @@ endif()
 if(EUXIS_STATIC_DEPS)
     set(OPENSSL_USE_STATIC_LIBS ON)
     set(EUXIS_STATIC_SODIUM ON CACHE BOOL "" FORCE)
-    # cpp-httplib links Brotli when it finds it (Homebrew has it) for
-    # optional "br" response decoding; gzip still works through zlib.
-    set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 endif()
 
 include(EuxisDefaults)
@@ -246,10 +248,25 @@ FetchContent_Declare(
     GIT_TAG        v0.18.7
 )
 set(HTTPLIB_REQUIRE_OPENSSL OFF CACHE BOOL "" FORCE)
+# No Brotli in any build, as distributed binaries already had it: httplib
+# Brotli-compresses every response at quality 11 for any client that
+# accepts "br", which cost the gateway ~460 us of CPU per small JSON
+# response (14 us uncompressed, 25 us gzip). gzip still works via zlib.
+set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(httplib)
 if(NOT TARGET httplib::httplib)
     add_library(httplib::httplib ALIAS httplib)
 endif()
+# httplib's tuning macros are header-only knobs, so every consumer must
+# see the same values (one definition rule): set them on the target.
+# TCP_NODELAY: without it Nagle and delayed ACK hold each response for
+# ~40 ms, because httplib writes headers and body separately.
+# LISTEN_BACKLOG: httplib's default of 5 drops SYNs in any burst, and
+# each drop costs the client a 1 s, then 3 s, retransmit. The kernel
+# still caps it at net.core.somaxconn.
+target_compile_definitions(httplib INTERFACE
+    CPPHTTPLIB_TCP_NODELAY=true
+    CPPHTTPLIB_LISTEN_BACKLOG=1024)
 
 # Third-party dep warning relaxation — see cmake/EuxisDefaults.cmake
 # for the rationale. Must come AFTER every FetchContent_MakeAvailable

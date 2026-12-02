@@ -1,5 +1,7 @@
 #pragma once
 
+#include "euxis/version.hpp"  // every command can report the release version
+
 #include <string>
 #include <vector>
 

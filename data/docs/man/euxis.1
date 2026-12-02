@@ -1,5 +1,5 @@
-.\" Euxis man page — generated for v0.0.19
-.TH EUXIS 1 "2026-04-25" "v0.0.19" "Euxis Agent OS"
+.\" Euxis man page — generated for v0.0.20
+.TH EUXIS 1 "2026-04-25" "v0.0.20" "Euxis Agent OS"
 .SH NAME
 euxis \- epistemic trust engine for software verification
 .SH SYNOPSIS
@@ -110,15 +110,31 @@ Set to \fB0\fR to disable PII redaction in logs.
 .B quick\fR=triage, \fBdeep\fR=review, \fBdiag\fR=doctor,
 .B metrics\fR=stats, \fBpb\fR=playbook, \fBverify\-all\fR=check
 .SH EXIT STATUS
+For \fBcheck\fR, \fBtriage\fR and \fBreview\fR (see docs/reference/exit-codes.md):
 .TP
 .B 0
 Verdict: TRUSTED or TRUSTED WITH GAPS.
 .TP
 .B 1
-Verdict: BLOCKED, INCONCLUSIVE, or CAUTION.
+Infrastructure error: no evidence collected, invalid manifest.
 .TP
 .B 2
-No evidence collected or usage error.
+Advisory: verdict CAUTION, or scan findings below \-\-fail\-on.
+.TP
+.B 3
+Blocking: failing evidence, BLOCKED, a verdict rejected at \-\-human\-approve, or a scan finding at or above \-\-fail\-on (default high) when \-\-sarif, \-\-evidence or \-\-fail\-on is given.
+.TP
+.B 4
+Policy violation reported by \-\-policy.
+.TP
+.B 5
+Partial result: an agent timed out.
+.TP
+.B 64
+Usage error: unknown flag, missing value, extra target.
+.TP
+.B 130
+Interrupted (SIGINT).
 .SH FILES
 .TP
 .B ~/.euxis/data/config/router.json

@@ -51,6 +51,79 @@ rules:
               euxis::security::Severity::High);
 }
 
+// WP-M1.5: a match fires once, on the deepest node that contains it,
+// not again on every enclosing expression, statement and the file.
+TEST(Engine, OneMatchGivesOneFinding) {
+    auto pack = load_rules_yaml(R"(
+rules:
+  - id: eval-call
+    message: "eval"
+    severity: ERROR
+    languages: [javascript]
+    pattern: eval
+)")
+                    .value();
+    auto pipe = build_pipeline(Language::JavaScript, "const x = eval('1+1');");
+    auto result = apply_rules(pack, pipe.ast, pipe.graph, "file.js");
+    ASSERT_EQ(result.findings.size(), 1U);
+    EXPECT_EQ(result.findings.front().primary_location.start_line, 1);
+    EXPECT_EQ(result.findings.front().primary_location.start_column, 11);  // `eval`
+}
+
+// The golden case of the plan: one hard-coded AWS key id, one finding.
+TEST(Engine, OneAwsKeyGivesOneFinding) {
+    auto pack = load_rules_yaml(R"(
+rules:
+  - id: aws-access-key-id
+    message: "Possible hard-coded AWS access key id."
+    severity: ERROR
+    pattern: AKIA
+)")
+                    .value();
+    auto pipe = build_pipeline(
+        Language::Python, "def connect():\n    key = \"AKIAIOSFODNN7EXAMPLE\"\n    return key\n");
+    auto result = apply_rules(pack, pipe.ast, pipe.graph, "creds.py");
+    ASSERT_EQ(result.findings.size(), 1U);
+    EXPECT_EQ(result.findings.front().primary_location.start_line, 2);
+}
+
+TEST(Engine, TwoMatchesGiveTwoFindings) {
+    auto pack = load_rules_yaml(R"(
+rules:
+  - id: eval-call
+    message: "eval"
+    severity: ERROR
+    languages: [javascript]
+    pattern: eval
+)")
+                    .value();
+    auto pipe = build_pipeline(Language::JavaScript, "const a = eval(x);\nconst b = eval(y);\n");
+    auto result = apply_rules(pack, pipe.ast, pipe.graph, "file.js");
+    ASSERT_EQ(result.findings.size(), 2U);
+    EXPECT_NE(result.findings[0].stable_fingerprint, result.findings[1].stable_fingerprint);
+}
+
+// Adding lines above a finding does not change its identity.
+TEST(Engine, FingerprintSurvivesALineShift) {
+    auto pack = load_rules_yaml(R"(
+rules:
+  - id: eval-call
+    message: "eval"
+    severity: ERROR
+    languages: [javascript]
+    pattern: eval
+)")
+                    .value();
+    auto before = build_pipeline(Language::JavaScript, "function f() { return eval(x); }\n");
+    auto after =
+        build_pipeline(Language::JavaScript, "// header\n\nfunction f() { return eval(x); }\n");
+    auto a = apply_rules(pack, before.ast, before.graph, "./src/file.js");
+    auto b = apply_rules(pack, after.ast, after.graph, "src/file.js");
+    ASSERT_EQ(a.findings.size(), 1U);
+    ASSERT_EQ(b.findings.size(), 1U);
+    EXPECT_EQ(a.findings[0].stable_fingerprint, b.findings[0].stable_fingerprint);
+}
+
 TEST(Engine, LanguageMismatchIsSkipped) {
     auto pack = load_rules_yaml(R"(
 rules:

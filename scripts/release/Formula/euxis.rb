@@ -32,14 +32,19 @@ class Euxis < Formula
   end
 
   def install
-    # Release tarballs hold one binary named `euxis-v<version>-<target>`.
+    # Release tarballs hold the binary `euxis-v<version>-<target>` and
+    # share/euxis/data, which the CLI copies to ~/.euxis/data on first run.
     bin_name = Dir["euxis-*"].first
     raise "euxis binary not found in tarball" unless bin_name
 
     bin.install bin_name => "euxis"
+    pkgshare.install "share/euxis/data"
   end
 
   test do
     assert_match version.to_s, shell_output("#{bin}/euxis --version")
+    ENV["HOME"] = testpath
+    system bin/"euxis", "check", "--help"
+    assert_path_exists testpath/".euxis/data/config/playbooks/verify-everything.json"
   end
 end

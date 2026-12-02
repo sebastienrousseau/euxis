@@ -1,5 +1,7 @@
 # Agent Selection
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **How to pick the right agent for your task.**
 
 With 53 agents, choosing the right one might seem overwhelming. This guide makes it simple.
@@ -99,7 +101,7 @@ Each agent owns one domain. Use the agent whose domain matches your task.
 
 The orchestrator will figure out which agents to use.
 
-```bash
+```text
 euxis orchestrator "I need to make our login more secure and add rate limiting"
 ```
 
@@ -188,21 +190,21 @@ Use only for specific domain needs.
 
 The orchestrator coordinates work. For focused tasks, use domain agents directly.
 
-❌ `euxis orchestrator "Fix the null pointer in auth.py"`
-✅ `euxis debugger "Fix the null pointer in auth.py"`
+❌ orchestrator agent: `"Fix the null pointer in auth.py"`
+✅ debugger agent: `"Fix the null pointer in auth.py"`
 
 ### Using `architect` for Bug Fixes
 
 The architect designs systems. For fixing bugs, use the debugger.
 
-❌ `euxis architect "Fix the login bug"`
-✅ `euxis debugger "Fix the login bug"`
+❌ architect agent: `"Fix the login bug"`
+✅ debugger agent: `"Fix the login bug"`
 
 ### Skipping the Reviewer
 
 For important work, always get a review.
 
-```bash
+```text
 euxis debugger "Fix the payment processing bug"
 euxis reviewer "Review the payment processing fix"
 ```
@@ -226,4 +228,4 @@ What are you trying to do?
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

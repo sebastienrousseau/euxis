@@ -80,13 +80,14 @@ struct AnalysisResult {
 ///   - rule_id            "euxis-taint/<source-id>->.<sink-id>"
 ///   - severity           from the matched SinkSpec
 ///   - confidence         Probable (single-path; ensemble lift is P1.6)
-///   - source             RuleSource::LlmInferred placeholder until
-///                        a dedicated taint enum lands
+///   - source             RuleSource::EuxisCore (deterministic,
+///                        first-party analysis)
 ///   - cwe / owasp        from the matched SinkSpec
 ///   - primary_location   the sink node's SourceRange
 ///   - related_locations  source node + every intermediate Ddg hop
-///   - stable_fingerprint FNV-1a over (rule_id, file, source raw_kind,
-///                        sink raw_kind, sink line)
+///   - stable_fingerprint fingerprint_of(rule_id, normalised path,
+///                        enclosing symbol, source and sink names,
+///                        ordinal): no line numbers
 [[nodiscard]] auto flows_to_findings(
     const AnalysisResult& result,
     const euxis::cpg::Graph& graph,

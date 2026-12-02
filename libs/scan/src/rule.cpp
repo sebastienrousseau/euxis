@@ -1,5 +1,7 @@
 #include "euxis/scan/rule.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -81,6 +83,45 @@ auto parse_owasp_token(std::string_view s)
     if (lower == "a10") return Cat::A10_MishandlingExceptionalConditions;
 
     return std::nullopt;
+}
+
+namespace {
+
+auto pattern_json(const Pattern& p) -> nlohmann::json {
+    nlohmann::json children = nlohmann::json::array();
+    for (const auto& child : p.children)
+        children.push_back(pattern_json(child));
+    return {
+        {"kind", static_cast<int>(p.kind)}, {"text", p.text}, {"children", std::move(children)}};
+}
+
+auto metadata_json(const RuleMetadata& m) -> nlohmann::json {
+    return {{"cwe", m.primary_cwe.value_or("")},
+            {"owasp", m.primary_owasp ? static_cast<int>(*m.primary_owasp) : -1},
+            {"references", m.references},
+            {"extras", m.extras}};
+}
+
+auto rule_json(const Rule& r) -> nlohmann::json {
+    nlohmann::json languages = nlohmann::json::array();
+    for (const auto lang : r.languages)
+        languages.push_back(euxis::parse::language_str(lang));
+    return {{"id", r.id},
+            {"message", r.message},
+            {"severity", static_cast<int>(r.severity)},
+            {"languages", std::move(languages)},
+            {"pattern", pattern_json(r.pattern)},
+            {"metadata", metadata_json(r.metadata)}};
+}
+
+}  // namespace
+
+// JSON with sorted keys: stable across runs and platforms.
+auto canonical_text(const RulePack& pack) -> std::string {
+    nlohmann::json rules = nlohmann::json::array();
+    for (const auto& rule : pack.rules)
+        rules.push_back(rule_json(rule));
+    return nlohmann::json{{"name", pack.name}, {"rules", std::move(rules)}}.dump();
 }
 
 } // namespace euxis::scan

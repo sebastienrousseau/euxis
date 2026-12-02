@@ -46,8 +46,8 @@ and CI-resumable.
 
 ## What's deliberately NOT here yet
 
-The KPI table in [the v0.0.3 implementation
-plan](../../../Drop/euxis-ip.md) calls for:
+The KPI table in the v0.0.3 implementation
+plan (an internal document) calls for:
 
 - `BM_ScanThroughput_C_1M_LOC` — synthetic 1M-LOC C source
 - `BM_ScanRust_TokioRepo` — pinned tokio clone

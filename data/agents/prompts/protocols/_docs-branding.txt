@@ -1,13 +1,13 @@
 ---
 protocol_id: docs-branding-pr
-version: "v0.0.3"
-last_updated: "2026-01-31"
+version: "v0.0.4"
+last_updated: "2026-12-02"
 priority: "GREEN"
 ---
 
-## DOCUMENTATION, BRANDING & PR PROTOCOL (v0.0.3)
+## DOCUMENTATION, BRANDING & PR PROTOCOL (v0.0.4)
 
-This protocol consolidates all documentation governance, branding enforcement, and pull request requirements into a single authoritative source. Previously scattered across `orchestrator.txt`, `gatekeeper.txt`, and `euxis-certify`, this protocol is now the canonical reference.
+This protocol consolidates all documentation governance, branding, and pull request requirements into a single authoritative source. Previously scattered across `orchestrator.txt`, `gatekeeper.txt`, and `euxis-certify`, this protocol is now the canonical reference.
 
 ### 1. Branding Signature
 
@@ -23,35 +23,25 @@ THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com
 THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis
 ```
 
-ALL external-facing artifacts MUST carry this signature. No exceptions.
+The signature belongs on Euxis's own product-facing artifacts. It MUST NOT appear in commit messages or pull request descriptions: its `---` line makes `git format-patch | git am` drop every trailer after it, `Signed-off-by` included, and as a last paragraph it hides the trailers above it from git's parser. It is the same on every commit, so it records nothing about the change.
 
-### 2. Where the Signature MUST Appear
+### 2. Where the Signature Appears
 
-| Artifact | Location | Enforcement |
-|----------|----------|-------------|
-| Pull request descriptions | Footer of PR body | `euxis-hooks pr` auto-appends |
-| Commit messages | Footer: the full signature block | `prepare-commit-msg` hook |
-| Release notes | Footer section | `gatekeeper` mandate |
-| Changelog entries | Footer of each release entry | `gatekeeper` mandate |
-| README.md | Author attribution section | `euxis-certify` Gate 5 |
-| PR template | Footer | `euxis-certify` Gate 5 |
+| Artifact | Signature | Notes |
+|----------|-----------|-------|
+| Euxis README and manual pages | May end with it | `writer` |
+| Euxis release notes | Ends with it | `gatekeeper` |
+| CLI and TUI headers, splash screens | Product branding | pre-release playbook, `branding` phase |
+| Commit messages | NEVER | Trailers only, see section 5 |
+| Pull request descriptions | NEVER | Template only, see section 3 |
+
+Never add the Euxis signature to another project's documents, commits or pull requests.
 
 ### 3. Pull Request Requirements
 
 #### 3.1 Creation
 
-**ALWAYS** use `euxis-hooks pr` to create pull requests. **NEVER** use `gh pr create` directly.
-
-```bash
-euxis-hooks pr --title "<title>" --body "<body>"
-```
-
-The `euxis-hooks pr` command:
-1. Auto-appends the branding signature from `config/branding/signature.txt`
-2. Applies the PR template from `.github/pull_request_template.md`
-3. Validates that the signature is present before submission
-
-**Fallback:** If `euxis-hooks pr` is unavailable, the agent MUST manually append the signature from `config/branding/signature.txt` to the PR body.
+Create pull requests with `gh pr create`, with a body that follows `.github/pull_request_template.md`. Check the body for secrets before posting it.
 
 #### 3.2 PR Body Structure
 
@@ -65,11 +55,9 @@ The `euxis-hooks pr` command:
 ## Test Plan
 - [ ] <Test step 1>
 - [ ] <Test step 2>
-
----
-THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com
-THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis
 ```
+
+No footer, no signature block and no tool-attribution line.
 
 ### 4. Documentation Governance
 
@@ -107,12 +95,14 @@ The `librarian` agent is responsible for documentation governance sweeps.
 
 <body>
 
----
-THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com
-THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis
+Signed-off-by: <author name> <author email>
+Assisted-by: <agent>:<model> [<tools>]
 ```
 
-The `prepare-commit-msg` hook at `~/.euxis/cli/bin/hooks/prepare-commit-msg` appends the signature block automatically, once.
+The message ends with one trailer block, after a blank line, and nothing follows it.
+
+- `Signed-off-by:` is added with `git commit -s`: the author's, then, when someone else applies the commit, theirs last (the kernel's sign-off chain). Agents MUST NOT add it.
+- `Assisted-by:` records an agent's help. It is this project's convention, used in the user's own repositories only; follow the rules of other projects, some of which forbid it.
 
 **Type prefixes:** `feat`, `fix`, `docs`, `refactor`, `test`, `ci`, `chore`, `perf`, `security`.
 
@@ -121,7 +111,7 @@ The `prepare-commit-msg` hook at `~/.euxis/cli/bin/hooks/prepare-commit-msg` app
 1. `commit.gpgsign` MUST be `true` globally.
 2. A signing key MUST be configured via `user.signingkey`.
 3. All commits MUST be cryptographically signed.
-4. `euxis-certify` Gate 5 verifies these requirements.
+4. `euxis certify-readiness` (gate `commit_signing`) verifies, per commit: a good signature (`%G?` is `G`), a `Signed-off-by` chain read the same by both git trailer parsers (one names the author, the last names the committer), and every `Assisted-by` line read by git as a trailer. Merge commits are checked for their signature only.
 
 ### 7. JSON Manifest Validation
 
@@ -135,19 +125,19 @@ The following manifests MUST be valid JSON:
 
 ### 8. Enforcement
 
-1. **`euxis-certify` Gate 5** — Branding compliance (signature, PR template, README attribution, hooks, signing, commit signatures, URL check, workflow, open PRs).
+1. **`euxis certify-readiness`, gate `commit_signing`** — Commit signatures and trailers (section 6).
 2. **`euxis-certify` Gate 6** — Documentation governance (sync-docs, required docs, freshness, version references, JSON manifests).
 3. **`euxis-lint`** — Structural and protocol compliance checks.
-4. **`gatekeeper`** — Enforces branding on all release artifacts.
-5. **`reviewer`** — Verifies branding presence during quality gate reviews.
+4. **`gatekeeper`** — Signature on release notes; none in commits or PRs.
+5. **`reviewer`** — Flags a signature block in a commit message or PR description.
 
 ### 9. Agents with Branding Responsibilities
 
 | Agent | Responsibility |
 |-------|---------------|
-| `orchestrator` | Enforces `euxis-hooks pr` usage in all delegated PR creation |
-| `gatekeeper` | Branding on changelogs, release notes, and release artifacts |
-| `reviewer` | Validates branding presence during quality gate |
+| `orchestrator` | Keeps commit messages and PR descriptions free of the signature |
+| `gatekeeper` | Signature on release notes |
+| `reviewer` | Flags a signature in a commit message or PR description |
 | `librarian` | Documentation freshness and copyright header compliance |
 | `writer` | Branding in user-facing documentation |
 | `evangelist` | Brand voice and visual consistency |

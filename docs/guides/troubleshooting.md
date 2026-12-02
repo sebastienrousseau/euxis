@@ -1,5 +1,7 @@
 # Troubleshooting Guide
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 
 This comprehensive troubleshooting guide covers common issues, diagnostic commands, and solutions for the Euxis Fleet system.
 
@@ -26,23 +28,6 @@ Providers:   claude, gemini, ollama
 Build:       OK (cmake-build/)
 Tests:       1063 passed
 Registry:    agents/registry.db valid
-```
-  3 of 9 provider CLIs available.
-
-[8/10] Codex Integrity...
-  Codex manifest valid. 12 templates verified.
-
-[9/10] Bus Pipe Activity...
-  3 pipe(s), 45 message(s) total.
-  All pipes active.
-
-[10/10] Cortex Connectivity...
-  Cortex is reachable.
-  128 memories stored.
-
-==================================================
-  HEALTH CHECK PASSED with 2 warning(s).
-==================================================
 ```
 
 **Interpreting Health Check Output:**
@@ -272,13 +257,13 @@ claude -p "say ok"
 **Solutions:**
 
 1. **Increase timeout:**
-   ```bash
+   ```text
    export EUXIS_API_TIMEOUT=600  # 10 minutes
    euxis architect "Your task"
    ```
 
 2. **Use a different provider:**
-   ```bash
+   ```text
    # Use local provider (faster, no API calls)
    euxis architect "Your task" ollama
 
@@ -354,34 +339,28 @@ ollama pull llama3.2
    ```
 
 2. **Use a different provider:**
-   ```bash
+   ```text
    # Fall back to local provider
    euxis architect "Your task" ollama
    ```
 
-3. **Reduce concurrent agents:**
-   ```bash
-   export EUXIS_MAX_PARALLEL=2
-   euxis-dispatch manifest.json
-   ```
+3. **Reduce concurrent agents:** there is no setting for this yet; a
+   manifest with fewer agents per phase runs fewer at once.
 
 ### Timeout Errors
 
 **Symptoms:**
 
-```
-[euxis] ERROR: Provider command timed out after 300s: claude API
-[euxis] Consider increasing EUXIS_API_TIMEOUT or using a different provider
-```
+An agent stops at its mode's time budget (45 seconds for triage,
+3 minutes for check, 10 minutes for forensic review) and the verdict
+reports it as timed out; with no trusted verdict the exit code is 5.
 
 **Solutions:**
 
 ```bash
-# Increase timeout
-export EUXIS_API_TIMEOUT=600  # 10 minutes
-
-# Use faster provider for simple tasks
-euxis triage . --provider ollama
+# Route coding, architecture and audit tasks to a faster provider
+export EUXIS_DEFAULT_CODING_PROVIDER=ollama
+euxis triage .
 
 # Check if timeout command is available
 which timeout gtimeout
@@ -407,7 +386,7 @@ euxis health 2>&1 | grep -A 15 "Provider Connectivity"
 
 Provider fallback is automatic via the tiering system. Manually specify a provider:
 
-```bash
+```text
 # Force specific provider
 euxis architect "Your task" claude
 euxis architect "Your task" gemini
@@ -452,7 +431,7 @@ jq -r '.agents[].id' ~/.euxis/data/agents/registry.json | sort
 **Solutions:**
 
 1. **Verify agent name spelling:**
-   ```bash
+   ```text
    # Common agents
    euxis architect "Task"     # Not 'architekt'
    euxis debugger "Task"     # Not 'bugfixer'
@@ -534,7 +513,7 @@ CERTIFICATION FAILED at Gate 4 (Semantic).
 
 **Diagnosis:**
 
-```bash
+```text
 # Enable debug mode
 export EUXIS_DEBUG=1
 euxis architect "Test task"
@@ -669,7 +648,7 @@ wc -l ~/.euxis/data/runtime/projects/*/*/memory.md
 
 3. **Run Kaizen maintenance:**
    ```bash
-   euxis-kaizen prune
+   euxis kaizen prune
    ```
 
 ### Semantic Drift Warnings
@@ -733,7 +712,7 @@ ls ~/.euxis/data/runtime/projects/myproject/*/memory.md
 **Solutions:**
 
 1. **Ensure correct project context:**
-   ```bash
+   ```text
    export EUXIS_PROJECT="myproject"
    euxis architect "Your task"
    ```
@@ -874,7 +853,7 @@ Agent takes >5 seconds just to start.
 
 **Diagnosis:**
 
-```bash
+```text
 # Enable performance logging
 export EUXIS_DEBUG=1
 euxis architect "Test"
@@ -904,7 +883,7 @@ tail -20 ~/.euxis/metrics/events.jsonl
    ```
 
 3. **Use local provider for speed:**
-   ```bash
+   ```text
    euxis architect "Quick task" ollama
    ```
 
@@ -945,12 +924,12 @@ System slows down during fleet dispatch.
 1. **Limit parallel agents:**
    ```bash
    export EUXIS_MAX_PARALLEL=3
-   euxis-dispatch manifest.json
+   euxis dispatch manifest.json
    ```
 
 2. **Use hierarchical mode:**
    ```bash
-   euxis-squad deploy build "Task" --mode hierarchical
+   euxis squad deploy build "Task" --mode hierarchical
    ```
 
 3. **Monitor resource usage:**
@@ -974,12 +953,12 @@ System slows down during fleet dispatch.
    Break large tasks into smaller subtasks.
 
 2. **Use summarization:**
-   ```bash
+   ```text
    euxis librarian "Summarize the following: [long text]"
    ```
 
 3. **Increase max turns:**
-   ```bash
+   ```text
    export EUXIS_MAX_TURNS=50
    euxis architect "Complex task"
    ```
@@ -1013,7 +992,7 @@ System slows down during fleet dispatch.
 
 Enable comprehensive debug logging:
 
-```bash
+```text
 # Enable debug mode
 export EUXIS_DEBUG=1
 

@@ -178,7 +178,7 @@ Data fields:
 - `reason`
 - `message`
 
-## Validation Rules (v0.0.19)
+## Validation Rules (v0.0.20)
 
 - Reject unknown `type` values.
 - Reject unknown `method` values.

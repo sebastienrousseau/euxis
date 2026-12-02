@@ -37,14 +37,20 @@ without running the release workflow's pull-request dry build.
 ## Commits and pull requests
 
 - Conventional Commits, header 50 characters or fewer, body wrapped at 72.
+  CI fails a longer subject (`scripts/architecture/check_commit_subjects.py`);
+  `scripts/git-hooks/commit-msg` rejects one before it is committed.
 - Bug fixes say problem, cause, fix and how it was verified, and carry
   `Fixes: <sha> ("<subject>")` when a commit introduced the bug.
-- Every commit is signed and signed off (`git commit -s`). Record agent
-  help with an `Assisted-by:` trailer; never add the agent as a
-  `Signed-off-by` or `Co-authored-by`.
-- Every commit ends with the footer in
-  `data/config/branding/signature.txt`; the *Branding footer on tip
-  commit* check reads it from the tip of `main`, so merge commits need it.
+- Every commit is signed and signed off (`git commit -s`) by the person
+  who made it. Agents never add a `Signed-off-by`. Record agent help with
+  one trailer, `Assisted-by: <agent>:<model> [<tools>]`, in the final
+  trailer block; never add the agent as a `Co-authored-by`.
+  `euxis certify-readiness` checks all three on recent commits.
+- Commits and pull request descriptions carry no branding footer: its
+  `---` line makes `git am` drop the trailers after it, and it moves
+  them out of the block git reads. The brand lives in the README, the
+  manual, `CITATION.cff` and release notes
+  ([branding](docs/essentials/core-concepts/branding.md)).
 - Work lands on the release branch `feat/v<next-version>`; there is one
   open pull request into `main` at a time. Pull request bodies follow
   `.github/pull_request_template.md` and carry no tool-attribution line.

@@ -1,4 +1,4 @@
-.PHONY: all test lint format clean install dev build bench coverage check cpp-configure cpp-build cpp-test cpp-bench cpp-clean cpp-format cpp-coverage cpp-clang-tidy cpp-clang-tidy-perf cpp-clang-tidy-perf-fix
+.PHONY: all test lint format clean install dev build bench coverage check cpp-configure cpp-build cpp-test cpp-sandbox-test cpp-bench cpp-clean cpp-format cpp-coverage cpp-clang-tidy cpp-clang-tidy-perf cpp-clang-tidy-perf-fix
 
 # Auto-detect available cores; override per run as needed.
 CPP_BUILD_JOBS ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
@@ -28,6 +28,13 @@ cpp-build: cpp-configure
 
 cpp-test: cpp-build
 	ctest --test-dir build/cmake-build --output-on-failure
+
+# The skill sandbox tests in a real, pinned nsjail (built once into
+# build/nsjail); a skipped test fails, as in CI.
+cpp-sandbox-test: cpp-configure
+	scripts/sandbox/buildNsjail.sh build/nsjail
+	cmake --build build/cmake-build --parallel $(CPP_BUILD_JOBS) --target euxis-bridge-cpp_tests
+	PATH="$(CURDIR)/build/nsjail:$$PATH" scripts/sandbox/runSandboxTests.sh build/cmake-build
 
 cpp-clean:
 	rm -rf build/cmake-build

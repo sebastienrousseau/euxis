@@ -11,6 +11,10 @@
 #       parameters:
 #         mode: check
 #         failOn: high
+#
+# Runs the release image (ghcr.io/sebastienrousseau/euxis). Exit codes
+# follow docs/reference/exit-codes.md: 2 (advisory) logs a warning and
+# passes, any other non-zero code fails the step.
 
 parameters:
   - name: mode
@@ -26,27 +30,46 @@ parameters:
   - name: failOn
     type: string
     default: 'high'
-    values: ['critical', 'high', 'medium', 'low', 'none']
+    values: ['critical', 'high', 'medium', 'low', 'info', 'none']
 
 steps:
   - task: Bash@3
     displayName: 'euxis ${{ parameters.mode }}'
+    # Parameters reach the script through the environment, never by
+    # template expansion inside it.
+    env:
+      EUXIS_MODE: ${{ parameters.mode }}
+      EUXIS_TARGET: ${{ parameters.target }}
+      EUXIS_VERSION: ${{ parameters.version }}
+      EUXIS_FAIL_ON: ${{ parameters.failOn }}
+      EUXIS_WORKSPACE: $(System.DefaultWorkingDirectory)
     inputs:
       targetType: 'inline'
       script: |
-        set -euo pipefail
-        IMAGE='ghcr.io/sebastienrousseau/euxis:${{ parameters.version }}'
-        docker pull "$IMAGE"
+        set -u
+        case "$EUXIS_MODE" in
+          forensic) set -- review --forensic ;;
+          *) set -- "$EUXIS_MODE" ;;
+        esac
+        image="ghcr.io/sebastienrousseau/euxis:${EUXIS_VERSION}"
+        docker pull "$image" || exit 1
         docker run --rm \
-          -v "$(System.DefaultWorkingDirectory)":/workspace \
+          -v "$EUXIS_WORKSPACE":/workspace \
           -w /workspace \
+          -e CI=true \
           --entrypoint /euxis \
-          "$IMAGE" \
-          '${{ parameters.mode }}' '${{ parameters.target }}' \
+          "$image" \
+          "$@" "$EUXIS_TARGET" \
           --sarif euxis-results.sarif \
           --sbom euxis-sbom.cdx.json \
           --evidence euxis-evidence.tar.gz \
-          --fail-on '${{ parameters.failOn }}'
+          --fail-on "$EUXIS_FAIL_ON"
+        code=$?
+        if [ "$code" -eq 2 ]; then
+          echo "##vso[task.logissue type=warning]euxis: advisory findings (exit 2)"
+          exit 0
+        fi
+        exit "$code"
   - task: PublishPipelineArtifact@1
     displayName: 'Publish euxis evidence pack'
     condition: always()

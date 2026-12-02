@@ -23,6 +23,8 @@ struct OsvClientConfig {
     /// Maximum number of retries on 5xx / 429 responses. Each retry
     /// waits an exponentially-growing backoff capped at 4s.
     int max_retries{3};
+    /// Larger responses are cut off and refused (InvalidResponse).
+    std::size_t max_response_bytes{32 * 1024 * 1024};
 };
 
 /// @brief Client for `POST /v1/query` against api.osv.dev.

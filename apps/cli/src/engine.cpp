@@ -1,24 +1,27 @@
 #include "euxis/cli/engine.hpp"
+
+#include "euxis/cli/cmd/attest.hpp"
+#include "euxis/cli/cmd/cache.hpp"
+#include "euxis/cli/cmd/certify.hpp"
+#include "euxis/cli/cmd/dev.hpp"
+#include "euxis/cli/cmd/fleet.hpp"
+#include "euxis/cli/cmd/infra.hpp"
+#include "euxis/cli/cmd/knowledge.hpp"
+#include "euxis/cli/cmd/lifecycle.hpp"
+#include "euxis/cli/cmd/sbom.hpp"
+#include "euxis/cli/cmd/scan.hpp"
+#include "euxis/cli/cmd/sdk.hpp"
+#include "euxis/cli/cmd/slopsquatting.hpp"
+#include "euxis/cli/cmd/specialized.hpp"
+#include "euxis/cli/cmd/surface.hpp"
+#include "euxis/cli/cmd/system.hpp"
+#include "euxis/cli/cmd/system_card.hpp"
+#include "euxis/cli/cmd/vulndb.hpp"
+#include "euxis/cli/data_seed.hpp"
 #include "euxis/cli/exit_codes.hpp"
 #include "euxis/cli/i18n.hpp"
 #include "euxis/cli/terminal.hpp"
-#include "euxis/cli/cmd/system.hpp"
-#include "euxis/cli/cmd/fleet.hpp"
-#include "euxis/cli/cmd/knowledge.hpp"
-#include "euxis/cli/cmd/infra.hpp"
-#include "euxis/cli/cmd/dev.hpp"
-#include "euxis/cli/cmd/specialized.hpp"
-#include "euxis/cli/cmd/surface.hpp"
-#include "euxis/cli/cmd/lifecycle.hpp"
-#include "euxis/cli/cmd/certify.hpp"
-#include "euxis/cli/cmd/system_card.hpp"
-#include "euxis/cli/cmd/sdk.hpp"
-#include "euxis/cli/cmd/sbom.hpp"
-#include "euxis/cli/cmd/slopsquatting.hpp"
-#include "euxis/cli/cmd/cache.hpp"
-#include "euxis/cli/cmd/attest.hpp"
-#include "euxis/cli/cmd/scan.hpp"
-#include "euxis/cli/cmd/vulndb.hpp"
+#include "euxis/version.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -34,7 +37,7 @@ using euxis::cli::i18n::tr;
 
 namespace {
 
-constexpr auto kVersion = "v0.0.19";
+constexpr auto kVersion = euxis::kVersionTag;
 
 } // namespace
 
@@ -199,17 +202,34 @@ auto Engine::run(const std::vector<std::string>& args) -> int {
         return 0;
     }
 
-    // Table-driven dispatch
-    std::vector<std::string> sub_args(remaining.begin() + 1, remaining.end());
+    return dispatch(resolved_cmd, remaining);
+}
+
+// Table-driven dispatch of a registered command.
+auto Engine::dispatch(const std::string& resolved, const std::vector<std::string>& remaining)
+    -> int {
+    const std::vector<std::string> sub_args(remaining.begin() + 1, remaining.end());
     for (const auto& entry : commands_) {
-        if (entry.name == resolved_cmd) {
+        if (entry.name == resolved) {
+            seed_shipped_data();
             return entry.handler(ctx_, sub_args);
         }
     }
-
-    std::println(stderr, "{} {}", tr("Unknown command:"), cmd);
+    std::println(stderr, "{} {}", tr("Unknown command:"), remaining.front());
     std::println(stderr, "{}", tr("Run 'euxis help' for available commands."));
     return to_int(ExitCode::InfraError);
+}
+
+// A release ships its playbooks and agents in share/euxis/data; copy
+// them into the user's data folder on first run (and new files on an
+// upgrade). A source build ships none, so this does nothing there.
+void Engine::seed_shipped_data() const {
+    const auto shipped = find_shipped_data(executable_path());
+    if (!shipped)
+        return;
+    auto seeded = seed_data(*shipped, ctx_.data_dir, kVersion);
+    if (!seeded)
+        std::println(stderr, "euxis: cannot set up {}: {}", ctx_.data_dir, seeded.error());
 }
 
 void Engine::print_version() {

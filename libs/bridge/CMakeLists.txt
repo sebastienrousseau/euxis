@@ -11,6 +11,7 @@ euxis_add_library(euxis-bridge-cpp
     src/provenance.cpp
     src/audit.cpp
     src/executor.cpp
+    src/sandbox.cpp
     src/platform.cpp
   DEPS
     euxis-crypto-cpp
@@ -31,5 +32,6 @@ euxis_add_library(euxis-bridge-cpp
     tests/test_provenance.cpp
     tests/test_audit.cpp
     tests/test_executor.cpp
+    tests/test_sandbox.cpp
     tests/test_platform.cpp
 )

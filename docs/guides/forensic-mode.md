@@ -83,7 +83,7 @@ Forensic mode is significantly more expensive than standard:
 | Forensic | ~$2-5 | ~600s |
 
 Cost depends on prompt length (repository size) and provider pricing.
-Use `--local-only` to eliminate API costs (reduced quality).
+Set `EUXIS_LOCAL_ONLY=1` to route every agent to a local Ollama model (`EUXIS_LOCAL_MODEL`, default `qwen2.5-coder:7b`): no API costs, lower quality.
 
 ## CI Usage
 
@@ -93,7 +93,7 @@ Forensic mode is not recommended for every CI run. Use it for:
 # Release pipeline only
 release:
   script:
-    - euxis review --forensic --ci --json .
+    - euxis review --forensic --ci --evidence euxis-evidence.tar.gz .
   only:
     - tags
 ```

@@ -24,6 +24,50 @@ auto resolve_target_file(const fs::path& root, const fs::path& p) -> std::option
 auto read_target_file(const fs::path& root, const fs::path& p) -> std::string;
 auto is_target_executable(const fs::path& root, const fs::path& p) -> bool;
 
+// A git identity, as in "Name <email>".
+struct Identity {
+    std::string name;
+    std::string email;
+};
+
+// One commit as the commit_signing gate sees it. Trailers are read by
+// two git parsers that disagree on a `---` line: `git log`'s
+// %(trailers) reads the whole message, `git interpret-trailers --parse`
+// stops at the first `---` line, as `git am` does. A trailer counts only
+// when both see it.
+struct CommitRecord {
+    std::string sha;
+    char signature{'N'};                     // git's %G? code; 'G' is a good signature
+    Identity author;                         // %an, %ae
+    Identity committer;                      // %cn, %ce
+    bool merge{false};                       // more than one parent (%P)
+    std::vector<std::string> log_sign_offs;  // Signed-off-by values, %(trailers)
+    int log_assisted_by{0};                  // Assisted-by trailers, %(trailers)
+    std::vector<std::string> am_trailers;    // "Key: value" lines, interpret-trailers
+    std::string message;                     // raw message, %B
+};
+
+// A merge is checked for its signature only: like the DCO app, the gate
+// does not ask GitHub, which commits every merge made on github.com, to
+// sign off. The sign-off rule follows the kernel's chain ("Sign your work"): one
+// or more Signed-off-by trailers, one of them the author's, the last
+// one the committer's (whoever applied the commit signs last).
+struct CommitCheck {
+    bool good_signature{false};
+    bool signed_off{false};          // a valid sign-off chain
+    bool assisted_by_trailer{true};  // every Assisted-by line is a trailer
+    [[nodiscard]] bool ok() const { return good_signature && signed_off && assisted_by_trailer; }
+};
+
+// A Signed-off-by value names `who` when its name or its email matches,
+// ignoring case.
+auto sign_off_names(const std::string& value, const Identity& who) -> bool;
+
+// Records from `git log` output in commit_log_format(); am_trailers is left empty.
+auto commit_log_format() -> std::string;
+auto parse_commit_log(const std::string& log) -> std::vector<CommitRecord>;
+auto check_commit(const CommitRecord& commit) -> CommitCheck;
+
 // Gates
 auto gate_commit_signing(const fs::path& target, int window,
                          const std::string& since_ref, bool strict) -> GateResult;

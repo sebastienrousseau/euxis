@@ -3,10 +3,12 @@ euxis_add_library(euxis-security-cpp
     src/policy.cpp
     src/governance.cpp
     src/finding.cpp
+    src/finding_json.cpp
   DEPS
     nlohmann_json::nlohmann_json
   TEST_SOURCES
     tests/test_policy.cpp
     tests/test_governance.cpp
     tests/test_finding.cpp
+    tests/test_finding_json.cpp
 )

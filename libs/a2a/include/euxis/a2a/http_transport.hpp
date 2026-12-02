@@ -2,17 +2,21 @@
 /// @brief HTTP implementation of the A2A transport protocol.
 #pragma once
 
+#include "agent_card.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <cstddef>
 #include <expected>
 #include <string>
 #include <string_view>
 
-#include <nlohmann/json.hpp>
-
-#include "agent_card.hpp"
-
 namespace euxis::a2a {
 
 /// @brief Transport layer using HTTP for agent-to-agent communication.
+/// Responses from a remote agent larger than this are refused (8 MiB).
+inline constexpr std::size_t kMaxA2AResponseBytes = 8 * 1024 * 1024;
+
 class HttpA2ATransport {
 public:
     /// @brief Construct transport with a target base URL.

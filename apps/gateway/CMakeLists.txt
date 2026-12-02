@@ -36,6 +36,7 @@ euxis_add_library(euxis-gateway-cpp
     tests/test_mcp_resources.cpp
     tests/test_websocket.cpp
     tests/test_state.cpp
+    tests/test_hardening.cpp
 )
 
 add_executable(euxis-gateway src/main.cpp)

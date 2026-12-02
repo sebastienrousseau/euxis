@@ -1,5 +1,7 @@
 # Euxis Concepts
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **Understand the mental model behind Euxis.**
 
 These guides explain how to think about Euxis, not just how to use it.
@@ -52,8 +54,8 @@ This means your agents get better over time. They don't repeat mistakes. They re
 → Use a playbook
 
 **I'm not sure what I need:**
-→ Start with `euxis orchestrator "your goal"`: it will figure out the right approach
+→ Start with orchestrator agent: `"your goal"`: it will figure out the right approach
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

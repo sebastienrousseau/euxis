@@ -71,7 +71,7 @@ jobs:
           # gcovr 8.6 is the version used for the 2026-06-22 baseline.
           # Pin so a future major change in gcovr's report-line layout
           # doesn't silently move the measurement.
-          pip install --upgrade 'gcovr==8.6'
+          pip install --require-hashes -r .github/requirements/gcovr.txt
           # See issue #96 — Ubuntu 24.04's AppArmor + kernel hardening
           # combination rejects execve() from forked test children with
           # EPERM. Last resort: stop the AppArmor service entirely so

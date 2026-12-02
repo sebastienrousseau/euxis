@@ -151,6 +151,12 @@ struct RulePack {
     std::vector<Rule> rules;
 };
 
+/// Everything in `pack` that can change a scan's result (rule ids,
+/// messages, severities, languages, the whole pattern tree, metadata),
+/// in one stable text. The scan cache keys on its hash, so editing any
+/// of these invalidates cached findings.
+[[nodiscard]] auto canonical_text(const RulePack& pack) -> std::string;
+
 /// Parse the language token vocabulary OpenGrep uses (`c`, `cpp`,
 /// `rust`, `go`, `python`, `js`, `ts`, `java`, …). Returns the
 /// matching `euxis::parse::Language` or `std::nullopt`.

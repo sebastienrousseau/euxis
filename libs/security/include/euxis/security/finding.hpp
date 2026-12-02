@@ -9,8 +9,10 @@
 
 #include <chrono>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace euxis::security {
@@ -190,5 +192,15 @@ struct Finding {
 /// Parse a `Severity` from a CLI-style string. Returns Severity::None
 /// on no match so the caller can detect bad input.
 [[nodiscard]] auto parse_severity(const std::string& s) -> Severity;
+
+/// A finding's stable identity: 32 hex characters of FNV-1a over
+/// `parts`, each delimited, so ("ab","c") and ("a","bc") differ. Rule
+/// and taint findings hash content (rule, path, enclosing symbol,
+/// matched text or names, an ordinal for repeats), never line numbers.
+[[nodiscard]] auto fingerprint_of(std::initializer_list<std::string_view> parts) -> std::string;
+
+/// `path` as fingerprints see it: lexically normal, "/" separators,
+/// no leading "./".
+[[nodiscard]] auto normalised_path(std::string_view path) -> std::string;
 
 } // namespace euxis::security

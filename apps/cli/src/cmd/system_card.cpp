@@ -34,19 +34,18 @@ int cmd_system_card(Context& ctx, const std::vector<std::string>& args) {
     // Identity
     card["identity"] = {
         {"name", "euxis"},
-        {"version", "0.0.19"},
+        {"version", EUXIS_VERSION},
         {"build_date", __DATE__},
         {"compiler",
 #if defined(__clang__)
-            "clang " + std::to_string(__clang_major__) + "." + std::to_string(__clang_minor__)
+         "clang " + std::to_string(__clang_major__) + "." + std::to_string(__clang_minor__)
 #elif defined(__GNUC__)
-            "gcc " + std::to_string(__GNUC__) + "." + std::to_string(__GNUC_MINOR__)
+         "gcc " + std::to_string(__GNUC__) + "." + std::to_string(__GNUC_MINOR__)
 #else
-            "unknown"
+         "unknown"
 #endif
         },
-        {"cpp_standard", std::to_string(__cplusplus)}
-    };
+        {"cpp_standard", std::to_string(__cplusplus)}};
 
     // Capabilities
     card["capabilities"] = {

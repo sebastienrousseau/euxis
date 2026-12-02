@@ -164,9 +164,9 @@ TEST_F(SurfaceCmdTest, ReviewHelp) {
 
 // ---- compare command ----
 
-TEST_F(SurfaceCmdTest, CompareNoTargetReturns2) {
+TEST_F(SurfaceCmdTest, CompareNoTargetIsUsageError) {
     auto code = cmd_compare(ctx_, {});
-    EXPECT_EQ(code, 2);
+    EXPECT_EQ(code, 64);
 }
 
 TEST_F(SurfaceCmdTest, CompareWithTarget) {
@@ -329,7 +329,7 @@ TEST_F(HelpSmokeTest, CheckHelpContent) {
     EXPECT_NE(out.find("--forensic"), std::string::npos);
     EXPECT_NE(out.find("--policy"), std::string::npos);
     EXPECT_NE(out.find("--ci"), std::string::npos);
-    EXPECT_NE(out.find("--json"), std::string::npos);
+    EXPECT_NE(out.find("--sarif <path>"), std::string::npos);
 }
 
 TEST_F(HelpSmokeTest, TriageHelpContent) {
@@ -361,7 +361,7 @@ TEST_F(HelpSmokeTest, CompareHelpContent) {
     EXPECT_NE(out.find("Usage:"), std::string::npos);
     EXPECT_NE(out.find("euxis compare"), std::string::npos);
     EXPECT_NE(out.find("<target>"), std::string::npos);
-    EXPECT_NE(out.find("--json"), std::string::npos);
+    EXPECT_EQ(out.find("--json"), std::string::npos);
     EXPECT_NE(out.find("--policy"), std::string::npos);
 }
 

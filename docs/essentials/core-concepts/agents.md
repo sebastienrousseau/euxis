@@ -1,5 +1,7 @@
 # Agents
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 ## What They Are
 
 Agents are specialist AI workers that execute specific domains with defined authority, scope, and escalation paths. Each agent has a unique role, optimal model tier routing, and clear boundaries about what they can and cannot do.
@@ -13,7 +15,7 @@ Agents are specialist AI workers that execute specific domains with defined auth
 
 ## Quick Example
 
-```bash
+```text
 # Single agent for bug fixing
 euxis debugger "Debug the auth timeout in login.py"
 
@@ -94,7 +96,7 @@ Agents automatically route to optimal models based on task complexity:
 
 ### Plugin Agent (5 minutes)
 
-```bash
+```text
 # 1. Create prompt file
 cat > ~/my-specialist.txt <<'EOF'
 ---
@@ -160,7 +162,7 @@ For permanent fleet addition, place prompt in `~/.euxis/agents/prompts/fleet/<ag
 
 ## Available Options
 
-```bash
+```text
 # Single agent with provider override
 euxis <agent> "<task>" [provider]
 
@@ -171,4 +173,4 @@ euxis orchestrator "Complex goal requiring multiple specialists"
 euxis health  # Check all agent integrity
 ```
 
-See [Fleet Guide](../guides/fleet-guide.md) for complete agent reference and [User Guide](../guides/user-guide.md) for all CLI commands.
+See [Fleet Guide](../../guides/fleet-guide.md) for complete agent reference and [User Guide](../../guides/user-guide.md) for all CLI commands.

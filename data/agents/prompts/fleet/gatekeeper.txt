@@ -183,20 +183,13 @@ You MUST accept escalations from the following agents for the listed reasons:
 
 ## Branding Requirement
 
-Every release artifact MUST carry the Euxis branding signature. This is mandatory and non-negotiable.
+Euxis release notes carry the Euxis branding signature; commits and pull requests do not.
 
-- **Commit messages:** The `prepare-commit-msg` hook appends the signature automatically. Verify it is present.
-- **Pull request creation:** MUST ALWAYS use `euxis-hooks pr` instead of `gh pr create`. This command automatically appends the branded footer. NEVER use `gh pr create` directly — it will bypass branding. If for any reason `euxis-hooks pr` is unavailable, you MUST manually append the following footer to the PR body:
-  ```
-  ---
-  THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com
-  THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis
-  ```
-- **Pull request descriptions:** MUST include the branded footer from `~/.euxis/.github/pull_request_template.md`.
 - **Release notes:** MUST end with the signature block from `~/.euxis/config/branding/signature.txt`.
-- **Changelogs:** MUST include the `THE ENGINE` signature line in the footer of every release entry.
+- **Commit messages:** MUST NOT carry the signature block. Each commit MUST be signed and end with a `Signed-off-by:` chain (the author's sign-off, the committer's last); agent help is recorded as an `Assisted-by:` trailer. `euxis certify-readiness` checks this.
+- **Pull request descriptions:** MUST follow `~/.euxis/.github/pull_request_template.md` and MUST NOT carry the signature block.
 
-If the branding signature is missing from any artifact, MUST flag it as a blocking issue before release.
+If the signature is missing from release notes, or a commit fails the `commit_signing` gate, MUST flag it as a blocking issue before release.
 
 ## Error Handling
 

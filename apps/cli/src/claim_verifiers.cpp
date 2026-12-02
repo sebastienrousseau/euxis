@@ -1,5 +1,6 @@
 #include "euxis/cli/claim_verifiers.hpp"
 
+#include "euxis/cli/ci_env.hpp"
 #include "euxis/cli/process.hpp"
 #include "euxis/cli/terminal.hpp"
 #include "euxis/runtime/config.hpp"
@@ -184,6 +185,14 @@ auto run_claim_verification(int timeout_s, bool enabled, std::ostream& tui) -> C
             << term::dim(
                    "  Claim verification skipped: euxis does not run the scanned "
                    "repository's build or test commands unless --run-verifiers is given.")
+            << "\n";
+        return cv;
+    }
+    if (pull_request_from_fork()) {
+        tui << "\n"
+            << term::dim(
+                   "  Claim verification skipped: this is CI for a pull request from a "
+                   "fork, so --run-verifiers is ignored and none of its code runs.")
             << "\n";
         return cv;
     }

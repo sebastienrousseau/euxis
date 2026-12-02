@@ -1,8 +1,11 @@
 #include "euxis/cli/cmd/surface.hpp"
 
+#include "euxis/cli/ci_outputs.hpp"
 #include "euxis/cli/cmd/fleet.hpp"
 #include "euxis/cli/config_loader.hpp"
+#include "euxis/cli/exit_codes.hpp"
 #include "euxis/cli/i18n.hpp"
+#include "euxis/cli/surface_args.hpp"
 #include "euxis/cli/terminal.hpp"
 #include "euxis/sbom/openvex.hpp"
 #include "euxis/sca/scanner.hpp"
@@ -13,11 +16,13 @@
 
 #include <algorithm>
 #include <array>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <print>
 #include <string_view>
+#include <utility>
 
 using euxis::cli::i18n::tr;
 
@@ -26,45 +31,6 @@ namespace {
 
 namespace fs = std::filesystem;
 namespace term = terminal;
-
-/// Parse common flags shared by check/triage/review.
-/// Extracts target (first non-flag positional) and passthrough flags.
-struct ParsedArgs {
-    std::string target;
-    std::vector<std::string> passthrough;
-};
-
-// Flags forwarded to the playbook verbatim, without a value.
-constexpr std::array<std::string_view, 4> kPassthroughSwitches{"--ci", "--json", "--fix",
-                                                               "--run-verifiers"};
-
-auto parse_common(const std::vector<std::string>& args,
-                  const std::vector<std::string>& skip_flags = {}) -> ParsedArgs {
-    ParsedArgs result;
-    auto& out = result.passthrough;
-    for (size_t i = 0; i < args.size(); ++i) {
-        const auto& a = args[i];
-        // Mode-like flags are handled by the caller.
-        if (std::ranges::find(skip_flags, a) != skip_flags.end())
-            continue;
-        const bool has_next = i + 1 < args.size();
-        if (std::ranges::find(kPassthroughSwitches, a) != kPassthroughSwitches.end()) {
-            out.push_back(a);
-        } else if (a == "--help" || a == "-h") {
-            out.push_back("--help");  // handled per command
-        } else if (a == "--policy") {
-            out.push_back(a);
-            if (has_next && !args[i + 1].starts_with("--"))
-                out.push_back(args[++i]);
-        } else if (a == "--format" && has_next) {
-            out.push_back(a);
-            out.push_back(args[++i]);
-        } else if (!a.starts_with("--") && result.target.empty()) {
-            result.target = a;
-        }
-    }
-    return result;
-}
 
 /// Build playbook args: verify-everything [target] --mode <mode> [passthrough...]
 auto build_playbook_args(const std::string& mode,
@@ -112,101 +78,123 @@ void run_enrichment(const std::string& target) {
                  doc.components.size(), enriched->vex.statements.size());
 }
 
+/// Print the CI output options shared by check, triage and review.
+void print_output_help() {
+    std::cerr << "  --sarif <path>    " << tr("Write the scan's findings as SARIF 2.1.0") << "\n"
+              << "  --fail-on <sev>   "
+              << tr("Exit 3 on scan findings at or above sev (critical, high, medium, low, "
+                    "info, none; default high)")
+              << "\n"
+              << "  --sbom <path>     " << tr("Write a CycloneDX 1.6 SBOM") << "\n"
+              << "  --evidence <path> "
+              << tr("Write an evidence pack (.tar.gz: SARIF, SBOM, metadata); sign it with "
+                    "'euxis attest'")
+              << "\n";
+}
+
+void print_check_help() {
+    std::cerr << tr("Verify a repository or target.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis check [target] [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --triage          " << tr("Run fast triage instead of standard verification")
+              << "\n"
+              << "  --standard        " << tr("Force standard mode (default)") << "\n"
+              << "  --forensic        " << tr("Run the most exhaustive verification") << "\n"
+              << "  --enrich          "
+              << tr("Cross-reference SBOM components against OSV.dev and write "
+                    "euxis-vex.openvex.json")
+              << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
+              << "  --ci              " << tr("Emit CI-safe output") << "\n"
+              << "  --run-verifiers   "
+              << tr("Run the repository's own build/test commands (executes its code)") << "\n";
+    print_output_help();
+}
+
+void print_triage_help() {
+    std::cerr << tr("Run a fast bounded triage pass.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis triage [target] [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
+              << "  --ci              " << tr("Emit CI-safe output") << "\n"
+              << "  --run-verifiers   "
+              << tr("Run the repository's own build/test commands (executes its code)") << "\n";
+    print_output_help();
+}
+
+void print_review_help() {
+    std::cerr << tr("Run deeper verification than triage.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis review [target] [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --forensic        " << tr("Run forensic verification") << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
+              << "  --ci              " << tr("Emit CI-safe output") << "\n"
+              << "  --run-verifiers   "
+              << tr("Run the repository's own build/test commands (executes its code)") << "\n";
+    print_output_help();
+}
+
+void print_compare_help() {
+    std::cerr << tr("Compare triage and standard verification on the same target.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis compare <target> [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n";
+}
+
+/// Run the playbook, then the CI outputs the flags asked for.
+auto run_surface(Context& ctx, std::string_view command, const std::string& mode,
+                 const ParsedArgs& parsed) -> int {
+    const int code =
+        cmd_playbook(ctx, build_playbook_args(mode, parsed.target, parsed.passthrough));
+    if (!parsed.outputs.requested() || code == to_int(ExitCode::Usage))
+        return code;
+    const RunInfo run{.command = std::string{command}, .mode = mode, .target = parsed.target};
+    return to_int(produce_ci_outputs(parsed.outputs, run, static_cast<ExitCode>(code)));
+}
+
 } // namespace
 
 // --- check: primary repo verification ---
 
 int cmd_check(Context& ctx, const std::vector<std::string>& args) {
-    // euxis check [target] [--triage] [--standard] [--forensic] [--enrich] [--policy [path]] [--ci] [--json]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Verify a repository or target.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis check [target] [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --triage          "
-                      << tr("Run fast triage instead of standard verification") << "\n"
-                      << "  --standard        " << tr("Force standard mode (default)") << "\n"
-                      << "  --forensic        " << tr("Run the most exhaustive verification")
-                      << "\n"
-                      << "  --enrich          "
-                      << tr("Cross-reference SBOM components against OSV.dev and write "
-                            "euxis-vex.openvex.json")
-                      << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
-                      << "  --ci              " << tr("Emit CI-safe output") << "\n"
-                      << "  --run-verifiers   "
-                      << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n"
-                      << "  --format sarif    " << tr("Emit SARIF v2.1.0 output") << "\n"
-                      << "  --fix             " << tr("Request autofix suggestions") << "\n";
-            return 0;
-        }
-    }
-
-    std::string mode = "standard";
-    bool enrich = false;
-    for (const auto& a : args) {
-        if (a == "--triage")   mode = "flash";
-        if (a == "--standard") mode = "standard";
-        if (a == "--forensic") mode = "forensic";
-        if (a == "--enrich")   enrich = true;
-    }
-
+    // euxis check [target] [--triage|--standard|--forensic] [--enrich] [--policy [path]] [--ci]
+    const auto [mode, enrich] = check_mode(args);
     auto parsed = parse_common(args, {"--triage", "--standard", "--forensic", "--enrich"});
-    if (enrich) {
-        run_enrichment(parsed.target);
+    if (!parsed)
+        return usage_error("check", parsed.error());
+    if (parsed->help) {
+        print_check_help();
+        return 0;
     }
-    auto pb_args = build_playbook_args(mode, parsed.target, parsed.passthrough);
-    return cmd_playbook(ctx, pb_args);
+    if (enrich) {
+        run_enrichment(parsed->target);
+    }
+    return run_surface(ctx, "check", mode, *parsed);
 }
 
 // --- triage: fast bounded screening ---
 
 int cmd_triage(Context& ctx, const std::vector<std::string>& args) {
-    // euxis triage [target] [--policy [path]] [--ci] [--json]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Run a fast bounded triage pass.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis triage [target] [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
-                      << "  --ci              " << tr("Emit CI-safe output") << "\n"
-                      << "  --run-verifiers   "
-                      << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n";
-            return 0;
-        }
-    }
+    // euxis triage [target] [--policy [path]] [--ci]
 
     auto parsed = parse_common(args);
-    auto pb_args = build_playbook_args("flash", parsed.target, parsed.passthrough);
-    return cmd_playbook(ctx, pb_args);
+    if (!parsed)
+        return usage_error("triage", parsed.error());
+    if (parsed->help) {
+        print_triage_help();
+        return 0;
+    }
+    return run_surface(ctx, "triage", "flash", *parsed);
 }
 
 // --- review: deep verification ---
 
 int cmd_review(Context& ctx, const std::vector<std::string>& args) {
-    // euxis review [target] [--forensic] [--policy [path]] [--ci] [--json]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Run deeper verification than triage.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis review [target] [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --forensic        " << tr("Run forensic verification") << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
-                      << "  --ci              " << tr("Emit CI-safe output") << "\n"
-                      << "  --run-verifiers   "
-                      << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n";
-            return 0;
-        }
-    }
+    // euxis review [target] [--forensic] [--policy [path]] [--ci]
 
     std::string mode = "standard";
     for (const auto& a : args) {
@@ -214,43 +202,43 @@ int cmd_review(Context& ctx, const std::vector<std::string>& args) {
     }
 
     auto parsed = parse_common(args, {"--forensic"});
-    auto pb_args = build_playbook_args(mode, parsed.target, parsed.passthrough);
-    return cmd_playbook(ctx, pb_args);
+    if (!parsed)
+        return usage_error("review", parsed.error());
+    if (parsed->help) {
+        print_review_help();
+        return 0;
+    }
+    return run_surface(ctx, "review", mode, *parsed);
 }
 
 // --- compare: A/B comparison (flash vs standard) ---
 
 int cmd_compare(Context& ctx, const std::vector<std::string>& args) {
-    // euxis compare <target> [--json] [--policy [path]]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Compare triage and standard verification on the same target.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis compare <target> [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --json            " << tr("Emit artifact JSON to stdout") << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n";
-            return 0;
-        }
-    }
+    // euxis compare <target> [--policy [path]]
 
     auto parsed = parse_common(args);
-
-    if (parsed.target.empty()) {
+    if (!parsed)
+        return usage_error("compare", parsed.error());
+    if (parsed->help) {
+        print_compare_help();
+        return 0;
+    }
+    if (parsed->outputs.requested())
+        return usage_error("compare", "--sarif, --sbom, --evidence and --fail-on belong to check");
+    if (parsed->target.empty()) {
         std::cerr << tr("Error: compare requires an explicit target.") << "\n\n"
                   << tr("Usage:") << "  euxis compare <target>\n\n"
                   << tr("Examples:") << "\n"
                   << "  euxis compare .\n"
                   << "  euxis compare /path/to/repo\n"
                   << "  euxis compare https://github.com/org/repo\n";
-        return 2;
+        return to_int(ExitCode::Usage);
     }
 
     // Build playbook --compare args, preserving target for future use
-    std::vector<std::string> pb_args = {"verify-everything"};
-    if (!parsed.target.empty()) pb_args.push_back(parsed.target);
-    pb_args.push_back("--compare");
-    for (const auto& p : parsed.passthrough) pb_args.push_back(p);
+    std::vector<std::string> pb_args = {"verify-everything", parsed->target, "--compare"};
+    for (const auto& p : parsed->passthrough)
+        pb_args.push_back(p);
 
     return cmd_playbook(ctx, pb_args);
 }

@@ -1,0 +1,2 @@
+# gcovr: the C++ coverage report (coverage.yml).
+gcovr==8.6

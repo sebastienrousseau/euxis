@@ -171,15 +171,23 @@ behind real release pins.
 ## Companion artefacts (the "subject")
 
 The bundle by itself is small. What it attests over — the subject
-tarball — is the real payload:
+tarball — is the real payload. `euxis check --evidence <path>` (also
+`triage` and `review`) writes it with three files:
 
-- `findings.sarif` — SARIF 2.1.0 with CWE Top 25:2025 + OWASP Top
-  10:2025 taxa
+- `findings.sarif` — SARIF 2.1.0 of the deterministic scan, with CWE
+  Top 25:2025 + OWASP Top 10:2025 taxa
 - `sbom.cdx.json` — CycloneDX 1.6 SBOM
-- `sbom.spdx.json` — SPDX 3.0.1 JSON-LD SBOM
-- `vex.openvex.json` — OpenVEX exception document
-- `controls.cra.json` etc. — compliance overlays (one per framework)
-- `metadata.json` — scanner version, ruleset version, host signature
+- `metadata.json` — euxis version, command, mode, target, `--fail-on`
+  threshold, number of findings, the verdict's exit code and the
+  final exit code
+
+An SPDX SBOM, an OpenVEX document and per-framework compliance
+overlays are planned for the pack; `euxis sbom --format=spdx` and
+`--format=openvex` write the first two separately today.
+
+The tar entries have fixed owners, modes and timestamps and the gzip
+stream is stored, not compressed, so the archive's bytes depend only
+on its files.
 
 The pack is intentionally a tar so the entire surface is one
 hashable artefact. SHA-256 + BLAKE2b-256 of the tar are what end up

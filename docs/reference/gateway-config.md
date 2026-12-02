@@ -107,7 +107,13 @@ Reference for the Gateway configuration file.
 ### `gateway`
 
 - `bind` (string): interface to bind. Default: `127.0.0.1`
-- `port` (int): port for WS + HTTP. Default: `18789`
+- `bind` (string): address to listen on. Default: `127.0.0.1` (loopback);
+  to expose the gateway, put an authenticating TLS proxy in front of it.
+  A top-level `host` overrides it.
+- `port` (int): HTTP port. Default: `8080`; a top-level `port` overrides it.
+  WebSocket clients connect on the top-level `ws_port` (default `8081`).
+- `allowed_origins` (array of strings): browser origins (`https://...`)
+  allowed to open a WebSocket. Default: none, so no web page can connect.
 - `health_enabled` (bool): expose health endpoint. Default: `true`
 - `health_path` (string): path for health endpoint. Default: `/health`
 
@@ -117,7 +123,9 @@ Reference for the Gateway configuration file.
 
 ### `gateway.auth.token`
 
-- `value` (string): shared token for Authorization header.
+- `value` (string): shared token for the Authorization header. Required:
+  the gateway refuses to start when it is missing, shorter than 16
+  characters, or an unexpanded placeholder such as `${EUXIS_E2E_TOKEN}`.
 - `allow_query_param` (bool): allow `?token=` in WebSocket URL for webchat.
 
 ### `gateway.auth.password`

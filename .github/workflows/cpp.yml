@@ -73,6 +73,14 @@ jobs:
         run: make cpp-build
       - name: Test
         run: make cpp-test
+      # Every euxis command line in the docs, templates and hooks names a
+      # real command, and those of the strict commands parse.
+      - name: Documented command lines run
+        run: python3 scripts/architecture/check_documented_flags.py --cli build/cmake-build/apps/cli/euxis-cli
+      # One finding per known issue in tests/golden-corpus/, the same
+      # SARIF cold and warm, unique fingerprints (WP-M1.5).
+      - name: Golden corpus
+        run: python3 scripts/architecture/check_golden_corpus.py --cli build/cmake-build/apps/cli/euxis-cli
       - name: Benchmark
         run: make cpp-bench
       - name: Upload benchmark results
@@ -94,6 +102,42 @@ jobs:
   # ON so the death tests in libs/runtime/tests/test_contracts.cpp stay
   # honest. Single OS to keep CI cost bounded; the contract logic is
   # platform-agnostic so a 1-OS variant catches regressions reliably.
+  # The skill sandbox (audit S5): run skills in a real nsjail and fail
+  # when a sandbox test skips, so "no nsjail" never passes as a green
+  # sandbox. The fail-closed test needs nsjail absent and runs in build.
+  sandbox:
+    name: sandbox (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 gcc-14 libsodium-dev nlohmann-json3-dev \
+            libspdlog-dev libfmt-dev libgtest-dev libsqlite3-dev pkg-config python3 \
+            autoconf bison flex libnl-route-3-dev libprotobuf-dev libtool make \
+            protobuf-compiler
+      # Ubuntu 24.04 does not package nsjail: build the pinned release
+      # (scripts/sandbox/buildNsjail.sh holds the commit) and put it on PATH.
+      - name: Build nsjail from source
+        run: |
+          NSJAIL_JOBS="$(nproc)" scripts/sandbox/buildNsjail.sh "$RUNNER_TEMP/nsjail"
+          echo "$RUNNER_TEMP/nsjail" >> "$GITHUB_PATH"
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build the bridge tests
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          cmake -B build/cmake-build -S . -DCMAKE_BUILD_TYPE=Release \
+            -DEUXIS_COVERAGE=OFF -DEUXIS_DISABLE_SANITIZERS=ON
+          cmake --build build/cmake-build --parallel --target euxis-bridge-cpp_tests
+      - name: Run skills in nsjail (a skip fails)
+        run: scripts/sandbox/runSandboxTests.sh build/cmake-build
+
   build-contracts-pilot:
     name: contracts pilot (ubuntu-24.04)
     runs-on: ubuntu-24.04

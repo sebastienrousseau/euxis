@@ -109,15 +109,17 @@ Choose one of three paths. The first is the recommended default; the build-from-
 curl -fsSL https://raw.githubusercontent.com/sebastienrousseau/euxis/main/scripts/release/install.sh | sh
 ```
 
-Detects the platform, downloads the matching tarball from the GitHub Release, verifies the SHA-256, optionally verifies the cosign keyless signature if `cosign` is on `PATH`, and drops the binary at `~/.local/bin/euxis`. Set `EUXIS_VERSION=v0.1.x` to pin a specific tag, or `EUXIS_INSTALL_DIR=/usr/local/bin` to install system-wide.
+Detects the platform (Linux amd64 and arm64, Apple silicon macOS), downloads the matching tarball from the GitHub Release, verifies the SHA-256, optionally verifies the cosign keyless signature if `cosign` is on `PATH`, and drops the binary at `~/.local/bin/euxis` and its playbooks and agents at `~/.local/share/euxis/data`. Set `EUXIS_VERSION=v0.0.20` to pin a specific tag, or `EUXIS_INSTALL_DIR=/usr/local/bin` to install system-wide.
+
+Every channel ships the playbooks and agents in `share/euxis/data` beside the binary. On its first command, `euxis` copies them to `~/.euxis/data` (or `$EUXIS_HOME/data`), where its run history also goes; an upgrade adds the new release's new files and never overwrites one you have. A data folder euxis did not create, such as a source checkout, is left alone.
 
 ### Native packages
 
 | Channel | Install |
 |---|---|
 | **Homebrew (personal tap)** | `brew tap sebastienrousseau/tap && brew install euxis` |
-| **Debian / Ubuntu (`.deb`)** | `curl -fsSL -O https://github.com/sebastienrousseau/euxis/releases/latest/download/euxis-linux-amd64.deb && sudo dpkg -i euxis-linux-amd64.deb` |
-| **RHEL / Fedora / openSUSE (`.rpm`)** | `sudo rpm -i https://github.com/sebastienrousseau/euxis/releases/latest/download/euxis-linux-amd64.rpm` |
+| **Debian / Ubuntu (`.deb`)** | `gh release download --repo sebastienrousseau/euxis --pattern 'euxis-*-linux-amd64.deb' && sudo dpkg -i euxis-*-linux-amd64.deb` |
+| **RHEL / Fedora / openSUSE (`.rpm`)** | `gh release download --repo sebastienrousseau/euxis --pattern 'euxis-*-linux-amd64.rpm' && sudo rpm -i euxis-*-linux-amd64.rpm` |
 | **Docker (GHCR, multi-arch)** | `docker run --rm ghcr.io/sebastienrousseau/euxis:latest --version` |
 
 The `.deb` / `.rpm` packages and the multi-arch Docker image are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on every `v*` tag push, signed via Sigstore keyless OIDC, and attested with GitHub-native SLSA build provenance (from v0.0.19, the image signature too; see [SECURITY.md](SECURITY.md#verifying-a-release)).
@@ -308,7 +310,7 @@ Environment overrides: `EUXIS_DEFAULT_RESEARCH_PROVIDER`, `EUXIS_DEFAULT_CODING_
 
 ### Claim verification commands
 
-With `--run-verifiers`, after the agents report, euxis runs the project's own checks to confirm their claims. **This executes code from the repository being scanned**, so it is off by default: never enable it for untrusted code, such as pull requests from forks. euxis picks the checks from the manifests it finds (`package.json` gives `npm test`, `Cargo.toml` gives `cargo test`, a `Makefile` gives `make check`), each within the agent budget (45 s in flash mode). Where that command is a long suite, list fast checks in `.euxis.yaml` instead; they replace the detected ones:
+With `--run-verifiers`, after the agents report, euxis runs the project's own checks to confirm their claims. **This executes code from the repository being scanned**, so it is off by default: never enable it for untrusted code. In CI for a pull or merge request from a fork (GitHub Actions, GitLab, Azure Pipelines, Jenkins), euxis ignores it and runs none of the fork's code. euxis picks the checks from the manifests it finds (`package.json` gives `npm test`, `Cargo.toml` gives `cargo test`, a `Makefile` gives `make check`), each within the agent budget (45 s in flash mode). Where that command is a long suite, list fast checks in `.euxis.yaml` instead; they replace the detected ones:
 
 ```yaml
 version: "1"
@@ -442,4 +444,4 @@ Security disclosures: see [`SECURITY.md`](SECURITY.md) for the coordinated-discl
 
 AGPL-3.0 — see [LICENSE](LICENSE).
 
-Euxis v0.0.19 · [euxis.co](https://euxis.co)
+Euxis v0.0.20 · [euxis.co](https://euxis.co)

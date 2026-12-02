@@ -211,8 +211,8 @@ auto findings_to_sarif(
 
         // Stable fingerprint for baseline-file matching (SARIF §3.27.16).
         if (!f.stable_fingerprint.empty()) {
-            result["fingerprints"]["euxis.stable.v1"] = f.stable_fingerprint;
-            result["partialFingerprints"]["euxis.stable.v1"] = f.stable_fingerprint;
+            result["fingerprints"]["euxis.stable.v2"] = f.stable_fingerprint;
+            result["partialFingerprints"]["euxis.stable.v2"] = f.stable_fingerprint;
         }
 
         append_location(result, f.primary_location);

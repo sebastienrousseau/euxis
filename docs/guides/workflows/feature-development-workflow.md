@@ -1,5 +1,7 @@
 # Feature Development Workflow
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **From idea to shipped feature.**
 
 This guide walks you through building a new feature with Euxis, from initial design to production deployment.
@@ -26,7 +28,7 @@ Design → Plan → Implement → Test → Review → Ship
 
 Start with the big picture. Don't write code yet.
 
-```bash
+```text
 euxis architect "Design a notification system that supports email, SMS, and push notifications"
 ```
 
@@ -53,7 +55,7 @@ This gives you scope, structure, communication clarity, and quality validation.
 
 Break the design into actionable tasks.
 
-```bash
+```text
 euxis planner "Break down the notification system into implementation tasks"
 ```
 
@@ -70,7 +72,7 @@ The planner will:
 
 Build each component with focused agents.
 
-```bash
+```text
 # Core logic
 euxis debugger "Implement the notification dispatcher that routes to email/SMS/push providers"
 
@@ -83,7 +85,7 @@ euxis debugger "Implement REST endpoints for managing notification preferences"
 
 For infrastructure work:
 
-```bash
+```text
 euxis automaton "Set up the notification service with Docker and CI/CD pipeline"
 ```
 
@@ -95,14 +97,14 @@ euxis automaton "Set up the notification service with Docker and CI/CD pipeline"
 
 Write tests as you build, not after.
 
-```bash
+```text
 euxis tester "Write unit tests for the notification dispatcher"
 euxis tester "Write integration tests for the notification preference API"
 ```
 
 For comprehensive coverage:
 
-```bash
+```text
 euxis inspector "Create E2E tests for the complete notification flow"
 ```
 
@@ -114,19 +116,19 @@ euxis inspector "Create E2E tests for the complete notification flow"
 
 Get fresh eyes on your implementation.
 
-```bash
+```text
 euxis reviewer "Review the notification system implementation for quality and correctness"
 ```
 
 Check for security issues:
 
-```bash
+```text
 euxis pentester "Security review of the notification system"
 ```
 
 Optimize performance:
 
-```bash
+```text
 euxis optimizer "Profile and optimize the notification dispatcher for high throughput"
 ```
 
@@ -138,7 +140,7 @@ euxis optimizer "Profile and optimize the notification dispatcher for high throu
 
 Write documentation that helps users and future developers.
 
-```bash
+```text
 euxis writer "Document the notification system API for developers"
 euxis writer "Create a user guide for notification preferences"
 ```
@@ -153,10 +155,10 @@ Prepare for release.
 
 ```bash
 # Pre-release verification
-euxis-playbook run verify-everything "Notification system v1.0" --dry-run
+euxis playbook run verify-everything "Notification system v1.0" --dry-run
 
 # Full release
-euxis-playbook run zero-to-one "Launch notification system"
+euxis playbook run zero-to-one "Launch notification system"
 ```
 
 The Zero to One playbook executes: `Vision → Build → Quality → Growth`
@@ -169,16 +171,16 @@ The Zero to One playbook executes: `Vision → Build → Quality → Growth`
 
 | Task | Command |
 |------|---------|
-| Architecture design | `euxis architect "<feature>"` |
+| Architecture design | architect agent: `"<feature>"` |
 | Full strategic design | `euxis combo run envision "<feature>"` |
-| Implementation planning | `euxis planner "<breakdown>"` |
-| Code implementation | `euxis debugger "<implement>"` |
-| Infrastructure setup | `euxis automaton "<setup>"` |
-| Unit/integration tests | `euxis tester "<tests>"` |
-| E2E tests | `euxis inspector "<e2e>"` |
-| Code review | `euxis reviewer "<review>"` |
-| Security review | `euxis pentester "<security>"` |
-| Documentation | `euxis writer "<docs>"` |
+| Implementation planning | planner agent: `"<breakdown>"` |
+| Code implementation | debugger agent: `"<implement>"` |
+| Infrastructure setup | automaton agent: `"<setup>"` |
+| Unit/integration tests | tester agent: `"<tests>"` |
+| E2E tests | inspector agent: `"<e2e>"` |
+| Code review | reviewer agent: `"<review>"` |
+| Security review | pentester agent: `"<security>"` |
+| Documentation | writer agent: `"<docs>"` |
 | Release | `euxis-playbook run zero-to-one "<feature>"` |
 
 ---
@@ -189,7 +191,7 @@ The Zero to One playbook executes: `Vision → Build → Quality → Growth`
 
 For small features, work with individual agents:
 
-```bash
+```text
 euxis architect "Design it"
 euxis debugger "Build it"
 euxis tester "Test it"
@@ -202,16 +204,16 @@ For larger features, use squads and playbooks:
 
 ```bash
 # Strategic planning
-euxis-squad deploy vision "Define the product roadmap for Q2"
+euxis squad deploy vision "Define the product roadmap for Q2"
 
 # Parallel implementation
-euxis-squad deploy build "Implement the notification system"
+euxis squad deploy build "Implement the notification system"
 
 # Quality assurance
-euxis-squad deploy quality "Pre-release audit"
+euxis squad deploy quality "Pre-release audit"
 
 # Launch
-euxis-squad deploy growth "Announce the new feature"
+euxis squad deploy growth "Announce the new feature"
 ```
 
 ### End-to-End Pipeline
@@ -219,7 +221,7 @@ euxis-squad deploy growth "Announce the new feature"
 For complete feature development:
 
 ```bash
-euxis-playbook run zero-to-one "Build and launch notification system"
+euxis playbook run zero-to-one "Build and launch notification system"
 ```
 
 ---
@@ -228,7 +230,7 @@ euxis-playbook run zero-to-one "Build and launch notification system"
 
 ### Adding an API Endpoint
 
-```bash
+```text
 euxis architect "Design REST API for user preferences"
 euxis debugger "Implement the endpoint with validation"
 euxis tester "Write API tests with edge cases"
@@ -237,7 +239,7 @@ euxis writer "Add to API documentation"
 
 ### Building a UI Component
 
-```bash
+```text
 euxis designer "Design the notification settings page"
 euxis debugger "Implement the React component"
 euxis animator "Add loading states and transitions"
@@ -246,7 +248,7 @@ euxis interactor "Implement keyboard navigation"
 
 ### Database Migration
 
-```bash
+```text
 euxis architect "Design schema for notification history"
 euxis maintainer "Create migration with rollback support"
 euxis tester "Test migration on copy of production data"
@@ -254,4 +256,4 @@ euxis tester "Test migration on copy of production data"
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

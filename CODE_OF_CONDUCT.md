@@ -32,8 +32,15 @@ Examples of unacceptable behavior:
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project maintainers at [security@euxis.co](mailto:security@euxis.co).
+Report abusive, harassing, or otherwise unacceptable behavior through GitHub;
+there is no email address for conduct reports.
+
+- **Behavior in a comment, issue, pull request or discussion here**: open the
+  item's `...` menu, choose **Report content**, then **Report to repository
+  admins**. The report goes to the maintainer, not to the public thread.
+- **Anything else, a report about the maintainer, or no "Report to
+  repository admins" option**: report it to GitHub at
+  <https://github.com/contact/report-abuse>.
 
 All complaints will be reviewed and investigated promptly and fairly. The project
 team is obligated to maintain confidentiality with regard to the reporter of an

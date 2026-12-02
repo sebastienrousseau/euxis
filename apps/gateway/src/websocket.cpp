@@ -1,7 +1,10 @@
 #include "euxis/gateway/websocket.hpp"
 
-#include <ixwebsocket/IXWebSocketServer.h>
 #include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <cctype>
+#include <ixwebsocket/IXWebSocketServer.h>
 
 namespace euxis::gateway {
 
@@ -14,6 +17,13 @@ void WebSocketHub::set_message_handler(WsMessageHandler handler) {
     handler_ = std::move(handler);
 }
 
+void WebSocketHub::set_admission(WsAdmission admission) {
+    admission_ = std::move(admission);
+}
+void WebSocketHub::set_max_message_bytes(std::size_t bytes) {
+    max_message_bytes_ = bytes;
+}
+
 void WebSocketHub::start() {
     server_ = std::make_unique<ix::WebSocketServer>(port_, host_);
 
@@ -21,36 +31,11 @@ void WebSocketHub::start() {
         [this](std::weak_ptr<ix::WebSocket> ws_weak,
                std::shared_ptr<ix::ConnectionState> state) {
             auto client_id = state->getId();
-            
             auto ws = ws_weak.lock();
             if (!ws) return;
-
-            {
-                std::lock_guard lock(clients_mutex_);
-                clients_[client_id] = ws;
-            }
-            spdlog::info("WS client connected: {}", client_id);
-
             ws->setOnMessageCallback(
                 [this, client_id, ws_weak](const ix::WebSocketMessagePtr& msg) {
-                    if (msg->type == ix::WebSocketMessageType::Close) {
-                        spdlog::info("WS client disconnected: {}", client_id);
-                        std::lock_guard lock(clients_mutex_);
-                        clients_.erase(client_id);
-                    } else if (msg->type == ix::WebSocketMessageType::Message) {
-                        if (!handler_) return;
-                        auto ws_ptr = ws_weak.lock();
-                        if (!ws_ptr) return;
-                        auto request = nlohmann::json::parse(msg->str, nullptr, false);
-                        if (request.is_discarded()) {
-                            static const std::string err_payload =
-                                R"({"error":"invalid_json","message":"Failed to parse message"})";
-                            ws_ptr->send(err_payload);
-                            return;
-                        }
-                        auto response = handler_(client_id, request);
-                        ws_ptr->send(response.dump());
-                    }
+                    on_message(client_id, ws_weak, msg);
                 });
         });
 
@@ -62,6 +47,66 @@ void WebSocketHub::start() {
     }
     server_->start();
     spdlog::info("WebSocket server started on {}:{}", host_, port_);
+}
+
+// A client joins clients_ only once admitted; only its messages are handled.
+void WebSocketHub::on_message(const std::string& client_id,
+                              const std::weak_ptr<ix::WebSocket>& ws_weak,
+                              const ix::WebSocketMessagePtr& msg) {
+    auto ws = ws_weak.lock();
+    if (!ws)
+        return;
+    if (msg->type == ix::WebSocketMessageType::Open) {
+        admit(client_id, ws, msg->openInfo.uri, msg->openInfo.headers);
+    } else if (msg->type == ix::WebSocketMessageType::Close) {
+        spdlog::info("WS client disconnected: {}", client_id);
+        std::lock_guard lock(clients_mutex_);
+        clients_.erase(client_id);
+    } else if (msg->type == ix::WebSocketMessageType::Message) {
+        handle(client_id, ws, msg->str);
+    }
+}
+
+void WebSocketHub::admit(const std::string& client_id, const std::shared_ptr<ix::WebSocket>& ws,
+                         const std::string& uri, const ix::WebSocketHttpHeaders& headers) {
+    WsHandshake handshake{.uri = uri, .headers = {}};
+    for (const auto& [name, value] : headers) {
+        std::string lower = name;
+        std::ranges::transform(lower, lower.begin(),
+                               [](unsigned char c) { return std::tolower(c); });
+        handshake.headers[lower] = value;
+    }
+    if (admission_) {
+        if (auto refused = admission_(handshake)) {
+            spdlog::warn("WS client {} refused: {}", client_id, *refused);
+            ws->close(4401, *refused);
+            return;
+        }
+    }
+    std::lock_guard lock(clients_mutex_);
+    clients_[client_id] = ws;
+    spdlog::info("WS client connected: {}", client_id);
+}
+
+void WebSocketHub::handle(const std::string& client_id, const std::shared_ptr<ix::WebSocket>& ws,
+                          const std::string& payload) {
+    {
+        std::lock_guard lock(clients_mutex_);
+        if (!clients_.contains(client_id))
+            return;  // not admitted
+    }
+    if (payload.size() > max_message_bytes_) {
+        ws->close(1009, "message too big");
+        return;
+    }
+    if (!handler_)
+        return;
+    auto request = nlohmann::json::parse(payload, nullptr, false);
+    if (request.is_discarded()) {
+        ws->send(R"({"error":"invalid_json","message":"Failed to parse message"})");
+        return;
+    }
+    ws->send(handler_(client_id, request).dump());
 }
 
 void WebSocketHub::stop() {

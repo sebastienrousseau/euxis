@@ -25,7 +25,7 @@ Five hard gates determine overall readiness status:
 
 | Gate | Default | Description |
 |------|---------|-------------|
-| `commit_signing` | non-blocking | GPG/SSH commit signature verification |
+| `commit_signing` | non-blocking | Each commit has a good signature, a `Signed-off-by` chain (the author's sign-off, the committer's last), and any `Assisted-by` as a trailer |
 | `unit_test_health` | blocking | Test suite passes with adequate coverage |
 | `build_integrity` | blocking | Clean build with no errors |
 | `documentation_accuracy` | non-blocking | Docs match actual code state |
@@ -112,7 +112,7 @@ euxis certify-readiness report data/runtime/sessions/latest_certification.json
 | `--no-build` | Skip build integrity gate |
 | `--no-tests` | Skip unit test health gate |
 | `--no-security` | Skip security gate |
-| `--commit-window N` | Check last N commits (default: all) |
+| `--commit-window N` | Check last N commits (default: 20) |
 | `--since-ref REF` | Check commits since git ref |
 | `--output PATH` | Write artifact to specific path |
 

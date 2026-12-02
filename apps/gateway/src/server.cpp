@@ -36,6 +36,10 @@ GatewayServer::GatewayServer(GatewayConfig config)
 }
 
 void GatewayServer::start() {
+    if (auto problem = auth_token_problem(configured_auth_token(config_.raw))) {
+        spdlog::error("Refusing to start the gateway: {}", *problem);
+        return;
+    }
     spdlog::info("Starting Euxis Gateway on {}:{} (WS: {})",
                  config_.host, config_.port, config_.ws_port);
     ws_hub_.start();
@@ -53,10 +57,9 @@ void GatewayServer::stop() {
 void GatewayServer::register_routes() {
     // Extract auth token from config
     RouteContext ctx;
-    if (config_.raw.contains("gateway") && config_.raw["gateway"].contains("auth") &&
-        config_.raw["gateway"]["auth"].contains("token")) {
-        ctx.auth_token = config_.raw["gateway"]["auth"]["token"].value("value", "");
-    }
+    ctx.auth_token = configured_auth_token(config_.raw);
+    // Refuse an oversized body before httplib reads it, not after.
+    server_.set_payload_max_length(kMaxRequestBodySize);
 
     register_health_routes(server_);
     register_session_routes(server_, ctx);
@@ -66,16 +69,14 @@ void GatewayServer::register_routes() {
 }
 
 void GatewayServer::setup_ws_handlers() {
-    // Capture auth token for WebSocket authentication.
-    std::string ws_auth_token;
-    if (config_.raw.contains("gateway") && config_.raw["gateway"].contains("auth") &&
-        config_.raw["gateway"]["auth"].contains("token")) {
-        ws_auth_token = config_.raw["gateway"]["auth"]["token"].value("value", "");
-    }
+    // Clients are authenticated (and their Origin checked) when they
+    // connect; messages from a refused client are never handled.
+    ws_hub_.set_admission([policy = configured_ws_policy(config_.raw)](const WsHandshake& hs) {
+        return admit_websocket(hs, policy);
+    });
 
     ws_hub_.set_message_handler(
-        [ws_auth_token](const std::string& client_id,
-           const nlohmann::json& message) -> nlohmann::json {
+        [](const std::string& client_id, const nlohmann::json& message) -> nlohmann::json {
             // Helper: lookup string field without temporary allocation.
             static const std::string empty_str;
             auto get_str = [&](const char* key) -> const std::string& {
@@ -91,17 +92,6 @@ void GatewayServer::setup_ws_handlers() {
             if (type == "ping") {
                 return {{"type", "pong"},
                         {"client_id", client_id}};
-            }
-
-            // Authenticate before processing commands.
-            if (!ws_auth_token.empty()) {
-                const auto& token = get_str("token");
-                if (token.size() != ws_auth_token.size() ||
-                    sodium_memcmp(token.data(), ws_auth_token.data(),
-                                  ws_auth_token.size()) != 0) {
-                    return {{"type", "error"},
-                            {"message", "Authentication required"}};
-                }
             }
 
             if (type == "dispatch") {

@@ -33,6 +33,15 @@ add_library(euxis-cli-lib STATIC
   src/cmd/system_card.cpp
   src/cmd/sbom.cpp
   src/cmd/slopsquatting.cpp
+  src/verdict_exit.cpp
+  src/surface_args.cpp
+  src/ci_outputs.cpp
+  src/evidence_pack.cpp
+  src/data_seed.cpp
+  src/ci_env.cpp
+  src/provider_cli.cpp
+  src/secret_file.cpp
+  src/cmd/scan_help.cpp
   src/cmd/cache.cpp
   src/cmd/attest.cpp
   src/cmd/scan.cpp
@@ -40,6 +49,7 @@ add_library(euxis-cli-lib STATIC
   src/agent_mcp_context.cpp
   src/certification.cpp
   src/certification_fs.cpp
+  src/certification_commits.cpp
   src/playbook_schema.cpp
   src/sarif.cpp
   src/autofix.cpp
@@ -138,6 +148,13 @@ add_executable(euxis-cli-cpp_tests
   tests/test_cmd_sdk.cpp
   tests/test_cmd_slopsquatting.cpp
   tests/test_cmd_cache.cpp
+  tests/test_exit_contract.cpp
+  tests/test_ci_outputs.cpp
+  tests/test_data_seed.cpp
+  tests/test_ci_env.cpp
+  tests/test_provider_cli.cpp
+  tests/test_secret_file.cpp
+  tests/test_version.cpp
   tests/test_cmd_vulndb.cpp
   tests/test_chat_widget.cpp
   tests/test_cmd_certify.cpp
@@ -169,6 +186,7 @@ add_executable(euxis-cli-cpp_tests
   tests/test_verdict.cpp
   tests/test_playbook_schema.cpp
   tests/test_certification.cpp
+  tests/test_certification_commits.cpp
   tests/test_hardening.cpp
   tests/test_sarif.cpp
 )

@@ -15,17 +15,17 @@ Memory in Euxis is a typed knowledge system that enables agents to learn, rememb
 
 ```bash
 # Store successful workflow
-euxis-cortex remember "API testing with Postman requires auth token setup first" "inspector" --type procedural
+euxis cortex remember "API testing with Postman requires auth token setup first" "inspector" --type procedural
 
 # Store project fact
-euxis-cortex remember "User service uses PostgreSQL 14 with connection pooling" "architect" --type semantic
+euxis cortex remember "User service uses PostgreSQL 14 with connection pooling" "architect" --type semantic
 
 # Store task outcome
-euxis-cortex remember "Fixed OAuth2 timeout by increasing token expiry to 3600s" "debugger" --type episodic
+euxis cortex remember "Fixed OAuth2 timeout by increasing token expiry to 3600s" "debugger" --type episodic
 
 # Recall relevant knowledge
-euxis-cortex recall "OAuth2 debugging" --type procedural
-euxis-cortex recall "authentication issues" 5
+euxis cortex recall "OAuth2 debugging" --type procedural
+euxis cortex recall "authentication issues" 5
 ```
 
 ## Memory Types
@@ -37,9 +37,9 @@ euxis-cortex recall "authentication issues" 5
 
 ```bash
 # Examples of episodic memories
-euxis-cortex remember "Deployed v2.1.0 to production, all health checks passed" "gatekeeper" --type episodic
-euxis-cortex remember "Fixed null pointer in auth.py line 89 by adding guard clause" "debugger" --type episodic
-euxis-cortex remember "Performance testing revealed 50ms latency improvement after database indexing" "optimizer" --type episodic
+euxis cortex remember "Deployed v2.1.0 to production, all health checks passed" "gatekeeper" --type episodic
+euxis cortex remember "Fixed null pointer in auth.py line 89 by adding guard clause" "debugger" --type episodic
+euxis cortex remember "Performance testing revealed 50ms latency improvement after database indexing" "optimizer" --type episodic
 ```
 
 ### Semantic Memory
@@ -49,9 +49,9 @@ euxis-cortex remember "Performance testing revealed 50ms latency improvement aft
 
 ```bash
 # Examples of semantic memories
-euxis-cortex remember "The auth module uses JWT tokens with RS256 signing" "architect" --type semantic
-euxis-cortex remember "Database migrations must be backward compatible" "maintainer" --type semantic
-euxis-cortex remember "API rate limit is 1000 requests per minute per user" "planner" --type semantic
+euxis cortex remember "The auth module uses JWT tokens with RS256 signing" "architect" --type semantic
+euxis cortex remember "Database migrations must be backward compatible" "maintainer" --type semantic
+euxis cortex remember "API rate limit is 1000 requests per minute per user" "planner" --type semantic
 ```
 
 ### Procedural Memory
@@ -61,9 +61,9 @@ euxis-cortex remember "API rate limit is 1000 requests per minute per user" "pla
 
 ```bash
 # Examples of procedural memories
-euxis-cortex remember "To debug auth failures: check token expiry → verify signing key → inspect claims" "debugger" --type procedural
-euxis-cortex remember "CONTRAINDICATION: Do NOT retry auth with expired refresh tokens: always re-authenticate" "debugger" --type procedural
-euxis-cortex remember "To deploy: run tests → build → tag → push → verify health" "automaton" --type procedural
+euxis cortex remember "To debug auth failures: check token expiry → verify signing key → inspect claims" "debugger" --type procedural
+euxis cortex remember "CONTRAINDICATION: Do NOT retry auth with expired refresh tokens: always re-authenticate" "debugger" --type procedural
+euxis cortex remember "To deploy: run tests → build → tag → push → verify health" "automaton" --type procedural
 ```
 
 ## Memory Operations
@@ -72,39 +72,39 @@ euxis-cortex remember "To deploy: run tests → build → tag → push → verif
 
 ```bash
 # Store with required parameters
-euxis-cortex remember "<fact or pattern>" "<agent-id>" --type <episodic|semantic|procedural>
+euxis cortex remember "<fact or pattern>" "<agent-id>" --type <episodic|semantic|procedural>
 
 # Examples
-euxis-cortex remember "Redis cache timeout set to 300s for session data" "telemetrist" --type semantic
-euxis-cortex remember "Load testing revealed memory leak in WebSocket connections" "inspector" --type episodic
+euxis cortex remember "Redis cache timeout set to 300s for session data" "telemetrist" --type semantic
+euxis cortex remember "Load testing revealed memory leak in WebSocket connections" "inspector" --type episodic
 ```
 
 ### Retrieving Memories
 
 ```bash
 # Semantic search across all memories
-euxis-cortex recall "<query>" [n]
+euxis cortex recall "<query>" [n]
 
 # Type-filtered search
-euxis-cortex recall "<query>" --type procedural
-euxis-cortex recall "<query>" --type episodic
-euxis-cortex recall "<query>" --type semantic
+euxis cortex recall "<query>" --type procedural
+euxis cortex recall "<query>" --type episodic
+euxis cortex recall "<query>" --type semantic
 
 # Limited results
-euxis-cortex recall "authentication" 3
+euxis cortex recall "authentication" 3
 ```
 
 ### Memory Management
 
 ```bash
 # View memory statistics
-euxis-cortex stats
+euxis cortex stats
 
 # Remove specific memory
-euxis-cortex forget "<exact text to remove>"
+euxis cortex forget "<exact text to remove>"
 
 # Query memory patterns
-euxis-cortex recall "CONTRAINDICATION" --type procedural
+euxis cortex recall "CONTRAINDICATION" --type procedural
 ```
 
 ## Agent Memory Integration
@@ -114,10 +114,10 @@ Before complex tasks, agents MUST recall relevant memories:
 
 ```bash
 # Agent automatically recalls procedural patterns
-euxis-cortex recall "<task keywords>" --type procedural
+euxis cortex recall "<task keywords>" --type procedural
 
 # Cross-reference with episodic outcomes
-euxis-cortex recall "<task keywords>" --type episodic
+euxis cortex recall "<task keywords>" --type episodic
 ```
 
 ### Post-Task Storage (Mandatory)
@@ -125,13 +125,13 @@ After task completion, agents MUST store outcomes:
 
 ```bash
 # Successful patterns
-euxis-cortex remember "Pattern: X leads to Y with Z constraints" "agent-id" --type procedural
+euxis cortex remember "Pattern: X leads to Y with Z constraints" "agent-id" --type procedural
 
 # Failed approaches (contraindications)
-euxis-cortex remember "CONTRAINDICATION: Approach X fails because Y. Use Z instead." "agent-id" --type procedural
+euxis cortex remember "CONTRAINDICATION: Approach X fails because Y. Use Z instead." "agent-id" --type procedural
 
 # Specific outcomes
-euxis-cortex remember "Task X completed with outcome Y on date Z" "agent-id" --type episodic
+euxis cortex remember "Task X completed with outcome Y on date Z" "agent-id" --type episodic
 ```
 
 ## Knowledge Graph Integration
@@ -139,11 +139,11 @@ euxis-cortex remember "Task X completed with outcome Y on date Z" "agent-id" --t
 ### Entity Relationships
 ```bash
 # Create connected concepts (if available)
-euxis-graph add-edge "authentication" "relates-to" "jwt-tokens"
-euxis-graph add-edge "performance" "depends-on" "database-indexing"
+euxis graph add-edge "authentication" "relates-to" "jwt-tokens"
+euxis graph add-edge "performance" "depends-on" "database-indexing"
 
 # Query relationships
-euxis-graph neighbors "authentication"
+euxis graph neighbors "authentication"
 ```
 
 ### Hybrid Recall
@@ -181,23 +181,23 @@ Remember optimization benchmarks:
 
 ```bash
 # Development team patterns
-euxis-cortex remember "Code review checklist: security → performance → readability → tests" "reviewer" --type procedural
+euxis cortex remember "Code review checklist: security → performance → readability → tests" "reviewer" --type procedural
 
 # Operations patterns
-euxis-cortex remember "Deployment rollback: stop traffic → revert → verify health → restore traffic" "responder" --type procedural
+euxis cortex remember "Deployment rollback: stop traffic → revert → verify health → restore traffic" "responder" --type procedural
 
 # Quality patterns
-euxis-cortex remember "Performance testing: baseline → load test → stress test → soak test" "inspector" --type procedural
+euxis cortex remember "Performance testing: baseline → load test → stress test → soak test" "inspector" --type procedural
 ```
 
 ### Domain-Specific Knowledge
 
 ```bash
 # Security domain
-euxis-cortex remember "Authentication flows must validate: signature → expiry → audience → scope" "pentester" --type semantic
+euxis cortex remember "Authentication flows must validate: signature → expiry → audience → scope" "pentester" --type semantic
 
 # Payment domain
-euxis-cortex remember "PCI compliance requires: data encryption → access logging → secure transmission" "auditor" --type semantic
+euxis cortex remember "PCI compliance requires: data encryption → access logging → secure transmission" "auditor" --type semantic
 ```
 
 ## Memory Best Practices
@@ -222,15 +222,15 @@ euxis-cortex remember "PCI compliance requires: data encryption → access loggi
 
 ```bash
 # Basic operations
-euxis-cortex remember "<fact>" "<agent>" --type <type>
-euxis-cortex recall "<query>" [n] [--type <type>]
-euxis-cortex forget "<text>"
-euxis-cortex stats
+euxis cortex remember "<fact>" "<agent>" --type <type>
+euxis cortex recall "<query>" [n] [--type <type>]
+euxis cortex forget "<text>"
+euxis cortex stats
 
 # Advanced querying
-euxis-cortex recall "performance optimization" --type procedural
-euxis-cortex recall "authentication" 5
-euxis-cortex recall "CONTRAINDICATION" --type procedural
+euxis cortex recall "performance optimization" --type procedural
+euxis cortex recall "authentication" 5
+euxis cortex recall "CONTRAINDICATION" --type procedural
 ```
 
-**See Also**: [Agents](agents.md) for memory integration patterns, [Protocol](../CONSTITUTION.md) for mandatory memory discipline.
+**See Also**: [Agents](agents.md) for memory integration patterns, [Protocol](../../policies/CONSTITUTION.md) for mandatory memory discipline.

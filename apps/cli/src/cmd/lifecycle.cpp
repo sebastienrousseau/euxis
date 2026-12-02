@@ -1,14 +1,16 @@
 #include "euxis/cli/cmd/lifecycle.hpp"
+
 #include "euxis/cli/cmd/system.hpp"
 #include "euxis/cli/i18n.hpp"
 #include "euxis/cli/process.hpp"
 #include "euxis/cli/terminal.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-
-#include <nlohmann/json.hpp>
+#include <optional>
 
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -739,6 +741,15 @@ int cmd_uninstall(Context& ctx, const std::vector<std::string>& args) {
 
 // --- self ---
 
+// The agent registry's version, when data/agents/registry.json has one.
+static auto registry_version(const Context& ctx) -> std::optional<std::string> {
+    std::ifstream f(fs::path(ctx.data_dir) / "agents" / "registry.json");
+    const auto j = nlohmann::json::parse(f, nullptr, /*allow_exceptions=*/false);
+    if (!j.is_object() || !j.contains("version") || !j["version"].is_string())
+        return std::nullopt;
+    return j["version"].get<std::string>();
+}
+
 int cmd_self(Context& ctx, const std::vector<std::string>& args) {
     if (args.empty() || args[0] == "--help" || args[0] == "-h") {
         std::cerr << tr("Installation introspection.") << "\n\n"
@@ -798,7 +809,7 @@ int cmd_self(Context& ctx, const std::vector<std::string>& args) {
 
         if (json_out) {
             nlohmann::json j;
-            j["version"] = "v0.0.19";
+            j["version"] = EUXIS_VERSION_TAG;
             j["euxis_home"] = ctx.euxis_home;
             j["euxis_home_exists"] = home_exists;
             j["binary_symlink"] = link_ok;
@@ -810,7 +821,7 @@ int cmd_self(Context& ctx, const std::vector<std::string>& args) {
             std::cout << j.dump(2) << "\n";
         } else {
             std::cout << term::bold(tr("Euxis Status")) << "\n\n";
-            std::cout << "  " << tr("Version:") << "       v0.0.19\n";
+            std::cout << "  " << tr("Version:") << "       " EUXIS_VERSION_TAG "\n";
             std::cout << "  " << tr("Mode:") << "          " << mode << "\n";
             std::cout << "  " << tr("EUXIS_HOME:") << "    "
                       << (home_exists ? term::icon_ok() : term::icon_fail())
@@ -863,32 +874,17 @@ int cmd_self(Context& ctx, const std::vector<std::string>& args) {
 
     // --- self version ---
     if (sub == "version") {
+        const auto registry = registry_version(ctx);
         if (json_out) {
-            nlohmann::json j;
-            j["version"] = "v0.0.19";
-            j["language"] = "C++23";
-            j["protocol"] = "1.0";
-            auto registry_path = fs::path(ctx.data_dir) / "agents" / "registry.json";
-            if (fs::exists(registry_path)) {
-                std::ifstream f(registry_path);
-                try {
-                    auto rj = nlohmann::json::parse(f);
-                    if (rj.contains("version"))
-                        j["registry_version"] = rj["version"].get<std::string>();
-                } catch (const std::exception&) { /* swallowed: best-effort path */ (void)0; }
-            }
+            nlohmann::json j{
+                {"version", EUXIS_VERSION_TAG}, {"language", "C++23"}, {"protocol", "1.0"}};
+            if (registry)
+                j["registry_version"] = *registry;
             std::cout << j.dump(2) << "\n";
         } else {
-            std::cout << "Euxis v0.0.19 (C++23)\n";
-            auto registry_path = fs::path(ctx.data_dir) / "agents" / "registry.json";
-            if (fs::exists(registry_path)) {
-                std::ifstream f(registry_path);
-                try {
-                    auto j = nlohmann::json::parse(f);
-                    if (j.contains("version"))
-                        std::cout << tr("Registry:") << " " << j["version"].get<std::string>() << "\n";
-                } catch (const std::exception&) { /* swallowed: best-effort path */ (void)0; }
-            }
+            std::cout << "Euxis " EUXIS_VERSION_TAG " (C++23)\n";
+            if (registry)
+                std::cout << tr("Registry:") << " " << *registry << "\n";
             std::cout << tr("Protocol:") << " 1.0\n";
         }
         return 0;

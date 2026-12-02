@@ -1,0 +1,7 @@
+# The documentation toolchain: quality-gates.yml builds with it on every
+# pull request and docs.yml deploys the result on release. Both install
+# the hash-locked docs/requirements.txt compiled from this file; see
+# .github/requirements/README.md to regenerate it.
+sphinx==8.1.3
+furo==2024.8.6
+myst-parser==4.0.0

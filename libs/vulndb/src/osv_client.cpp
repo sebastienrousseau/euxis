@@ -3,13 +3,15 @@
 
 #include "euxis/vulndb/osv_client.hpp"
 
+#include "euxis/network/capped_http.hpp"
+
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
 #include <chrono>
+#include <httplib.h>
 #include <string>
 #include <thread>
-
-#include <httplib.h>
-#include <nlohmann/json.hpp>
 
 namespace euxis::vulndb {
 
@@ -114,43 +116,51 @@ namespace {
     return out;
 }
 
-[[nodiscard]] auto post_with_retry(const OsvClientConfig& cfg,
-                                   const std::string& body)
-    -> std::expected<std::string, Error> {
-    httplib::Client client{cfg.base_url};
-    client.set_read_timeout(
-        std::chrono::duration_cast<std::chrono::seconds>(cfg.timeout));
-    client.set_connection_timeout(
-        std::chrono::duration_cast<std::chrono::seconds>(cfg.timeout));
+using Attempt = std::expected<network::HttpReply, network::HttpFailure>;
+using Outcome = std::expected<std::string, Error>;
 
+auto status_error(int status) -> Error {
+    return Error{ErrorKind::UpstreamStatus, "OSV.dev returned HTTP " + std::to_string(status)};
+}
+
+// A failed transfer: an oversized response is final, a network error
+// is retried until the last attempt.
+auto failed(const network::HttpFailure& failure, bool last) -> std::optional<Outcome> {
+    if (failure.too_large)
+        return std::unexpected(Error{ErrorKind::InvalidResponse, "OSV.dev " + failure.message});
+    if (!last)
+        return std::nullopt;
+    return std::unexpected(Error{ErrorKind::NetworkFailure, failure.message});
+}
+
+// The outcome of one attempt, or nullopt to retry: 5xx and 429 are
+// retried until the last attempt; other statuses are final.
+auto settle(const Attempt& result, bool last) -> std::optional<Outcome> {
+    if (!result)
+        return failed(result.error(), last);
+    if (result->status >= 200 && result->status < 300)
+        return result->body;
+    const bool transient = result->status >= 500 || result->status == 429;
+    if (transient && !last)
+        return std::nullopt;
+    return std::unexpected(status_error(result->status));
+}
+
+[[nodiscard]] auto post_with_retry(const OsvClientConfig& cfg, const std::string& body) -> Outcome {
+    httplib::Client client{cfg.base_url};
+    const auto timeout = std::chrono::duration_cast<std::chrono::seconds>(cfg.timeout);
+    client.set_read_timeout(timeout);
+    client.set_connection_timeout(timeout);
     int backoff_ms = 250;
     for (int attempt = 0; attempt <= cfg.max_retries; ++attempt) {
-        auto result = client.Post("/v1/query",
-                                  {{"content-type", "application/json"}},
-                                  body, "application/json");
-        if (!result) {
-            const auto err = httplib::to_string(result.error());
-            if (attempt == cfg.max_retries) {
-                return std::unexpected(Error{ErrorKind::NetworkFailure, err});
-            }
-        } else if (result->status >= 200 && result->status < 300) {
-            return result->body;
-        } else if (result->status >= 500 || result->status == 429) {
-            if (attempt == cfg.max_retries) {
-                return std::unexpected(Error{
-                    ErrorKind::UpstreamStatus,
-                    "OSV.dev returned HTTP " + std::to_string(result->status)});
-            }
-        } else {
-            return std::unexpected(Error{
-                ErrorKind::UpstreamStatus,
-                "OSV.dev returned HTTP " + std::to_string(result->status)});
-        }
+        const auto result = network::capped_post(client, "/v1/query", body, "application/json",
+                                                 cfg.max_response_bytes);
+        if (auto settled = settle(result, attempt == cfg.max_retries))
+            return *settled;
         std::this_thread::sleep_for(std::chrono::milliseconds{backoff_ms});
         backoff_ms = std::min(backoff_ms * 2, 4000);
     }
-    return std::unexpected(Error{ErrorKind::NetworkFailure,
-                                 "exhausted retries"});
+    return std::unexpected(Error{ErrorKind::NetworkFailure, "exhausted retries"});
 }
 
 } // namespace

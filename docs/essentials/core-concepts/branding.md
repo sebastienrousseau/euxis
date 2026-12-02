@@ -2,90 +2,112 @@
 
 ## What It Is
 
-The branding system ensures consistent attribution and identity across all Euxis outputs, commits, and communications.
+Where the Euxis name and its author's attribution appear, and where they
+do not. The short version: the brand belongs on things people read as a
+product (the README, the manual, `CITATION.cff`, release notes, the CLI
+and TUI). It does not belong in commit messages or pull request
+descriptions.
 
-## When to Use
+## Where the Brand Lives
 
-- **Commits**: Every commit requires a branding signature
-- **Pull Requests**: PR descriptions must include branding
-- **Documentation**: All public-facing docs include attribution
-- **Agent Outputs**: Formal outputs carry the signature
+| Place | What it carries |
+|-------|-----------------|
+| `README.md` | Project name, logo, links to the repository and manual |
+| The manual (`docs/`) | Project name; pages may end with the signature block |
+| `CITATION.cff` | Author and repository, for anyone citing Euxis |
+| Release notes | The release's name and, where wanted, the signature block |
+| CLI and TUI | Headers, splash screen and help text (checked by the `branding` phase of the pre-release playbook) |
 
-## Quick Example
+The signature block's canonical wording is kept in
+`data/config/branding/signature.txt` (installed as
+`~/.euxis/config/branding/signature.txt`):
 
-```bash
-# Check branding compliance
-euxis certify-readiness .  # Validates branding in commit signing gate
-
-# View the signature
-cat ~/.euxis/config/branding/signature.txt
-```
-
-**Standard Signature:**
 ```
 ---
 THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com
 THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis
 ```
 
-## Branding Components
+Use it in documents and release notes only.
 
-### Signature File
-**Location:** `config/branding/signature.txt`
+## Not in Commits or Pull Requests
 
-Contains the standardized signature block appended to:
-- Commit messages
-- PR descriptions
-- Generated documentation
+Until 2026-12-02 a `prepare-commit-msg` hook appended the signature block
+to every commit, a CI job required it on the tip commit, and a `pre-push`
+hook required it in pull request descriptions. All three are gone, and
+commits and pull requests no longer carry the footer, because:
 
-### Commit Hooks
-**Location:** `euxis-bin/hooks/prepare-commit-msg`
+- **No convention supports it.** No project, commit-message style guide
+  or git tool found treats branding as part of a commit message.
+- **It breaks trailers.** The footer starts with a `---` line.
+  `git format-patch | git am` treats that line as the end of the message,
+  so every trailer after the footer is dropped, `Signed-off-by`
+  included (tested with git 2.56.1). Placed after the trailers as its own
+  paragraph, the footer becomes the last paragraph, and git's trailer
+  parser no longer finds the trailers above it: 97 earlier commits in the
+  author's repositories have a `Signed-off-by` git cannot parse.
+- **It says nothing about the commit.** It is the same on every commit,
+  and anyone can type it, so it proves nothing. Who made a commit is
+  shown by its signature and its `Signed-off-by`.
 
-Automatically appends branding signature to commit messages when configured.
+Existing commits keep their footer: history is never rewritten.
 
-### Certification Gate
-The commit signing gate in `euxis certify-readiness` validates:
-- Last 5 commits carry branding signature
-- All open PRs include branding
-- Cryptographic signatures are present
+## What a Commit Carries Instead
 
-## Configuration
+The message ends with one trailer block, after a blank line, and nothing
+after it:
 
-### Enable Automatic Commit Signing
+```
+feat(router): add provider strategy routing
 
-```bash
-# Install the prepare-commit-msg hook
-cp ~/.euxis/euxis-bin/hooks/prepare-commit-msg .git/hooks/
-chmod +x .git/hooks/prepare-commit-msg
+<what changed and why>
 
-# Enable GPG/SSH signing
-git config --global commit.gpgsign true
+Signed-off-by: Your Name <you@example.com>
+Assisted-by: <agent>:<model> [<tools>]
 ```
 
-### Customize Branding
+- The commit is signed (`git commit -S`, or `commit.gpgsign=true`).
+- `Signed-off-by:` comes from `git commit -s`. The author signs off, and
+  whoever applies someone else's commit (a cherry-picked Dependabot
+  update, say) adds theirs after it, as in the Linux kernel's sign-off
+  chain. An agent never adds one.
+- `Assisted-by:` records an AI agent's help, when there was some. This is
+  this project's convention, used in its own repositories; follow the
+  rules of any other project you contribute to, some of which forbid it.
 
-Edit `config/branding/signature.txt` to modify:
-- Author name and URL
-- Project name and URL
-- Emoji styling
+## Checking It
 
-### Validation Commands
+`euxis certify-readiness .` runs the `commit_signing` gate over the last
+20 commits (`--commit-window N`, or `--since-ref REF`). A commit passes
+when:
+
+- `git log --format=%G?` reports `G`, a good signature;
+- its `Signed-off-by` trailers are read the same by `git log`'s
+  `%(trailers)` and by `git interpret-trailers --parse` (which stops at
+  a `---` line, as `git am` does), and form a chain: at least one, one
+  of them names the author, and the last names the committer (a name or
+  an email, ignoring case, so Dependabot's
+  `dependabot[bot] <support@github.com>` counts for its commits; but
+  Dependabot's messages put a `---` line above the trailers, so remove
+  it when cherry-picking one, or `git am` and the gate drop the
+  sign-offs);
+- every line starting with `Assisted-by:` is a trailer that both read.
+
+A merge commit (more than one parent) is checked for its signature only,
+as the DCO app does: GitHub commits the merges made on github.com and
+never signs off.
+
+The gate is advisory unless `--strict` is given. To look by hand:
 
 ```bash
-# Check branding on recent commits
-git log --oneline -5 | while read hash msg; do
-  git show -s --format=%B "$hash" | grep -q "euxis.co" && echo "✅ $hash" || echo "❌ $hash"
-done
-
-# Full certification check
-euxis certify-readiness .
+git log -5 --format='%h %G? author %an <%ae>, committer %cn <%ce> | %(trailers:key=Signed-off-by,valueonly,separator=%x2C)'
+git log -1 --format=%B | git interpret-trailers --parse
 ```
 
-## Best Practices
+## Upgrading
 
-1. **Never skip branding**: It's required for certification
-2. **Use the hook**: Automate signature insertion
-3. **Keep URLs current**: Ensure links are accessible
-4. **Sign cryptographically**: Enable GPG/SSH signing
+If you installed the old hooks, delete `prepare-commit-msg` and
+`pre-push` from your `.git/hooks/` folder (only if they are the Euxis
+ones), or they keep appending and demanding the footer.
 
-**See Also**: [Certification Gates](../guides/user-guide.md#certification), [Commit Hooks](../reference/cli-reference.md#euxis-hooks)
+**See Also**: [Certification Readiness](../../guides/certify-readiness.md)

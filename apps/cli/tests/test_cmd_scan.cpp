@@ -230,6 +230,71 @@ TEST_F(ScanCmdTest, MissingRulesFileIsInfraError) {
 // Happy path — full pipeline runs
 // ---------------------------------------------------------------------------
 
+// WP-M1.5: a warm (cached) run writes the same SARIF as a cold one,
+// flow locations included; the cache used to drop them.
+TEST_F(ScanCmdTest, WarmRunWritesTheSameSarifAsCold) {
+    std::ofstream{tmpdir / "flow.py"} << "import os\ndef f():\n    x = input()\n    os.system(x)\n";
+    auto argv = base_argv();  // cache on, --cache-db in tmpdir
+    argv.push_back("--no-reach");
+    const auto read = [&] {
+        std::ifstream in{sarif_path};
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        return ss.str();
+    };
+    (void)cmd_scan(ctx, argv);
+    const auto cold = read();
+    const auto summary = capture_stdout([&] { return cmd_scan(ctx, argv); });
+    EXPECT_NE(summary.find("1 cache hits"), std::string::npos) << summary;
+    // The flow's steps are extra entries in the result's locations.
+    EXPECT_GT(nlohmann::json::parse(cold)["runs"][0]["results"][0]["locations"].size(), 1U);
+    EXPECT_EQ(read(), cold);
+}
+
+// A file over --max-file-bytes is skipped, and says so (audit S12).
+TEST_F(ScanCmdTest, OversizedFileIsSkippedAndReported) {
+    write_python_fixture("small.py");
+    {
+        std::ofstream big{tmpdir / "big.py"};
+        big << "def process(user_input):\n    result = eval(user_input)\n";
+        big << "# " << std::string(4096, 'x') << "\n";
+    }
+    write_rules_yaml();
+    auto argv = base_argv();
+    argv.push_back("--rules=" + rules_path.string());
+    argv.push_back("--no-taint");
+    argv.push_back("--no-reach");
+    argv.push_back("--no-cache");
+    argv.push_back("--max-file-bytes=1024");
+    const auto err = capture_cerr([&] { return cmd_scan(ctx, argv); });
+    EXPECT_NE(err.find("big.py"), std::string::npos) << err;
+    std::ifstream f(sarif_path);
+    const auto sarif = nlohmann::json::parse(f);
+    const auto& results = sarif["runs"][0]["results"];
+    ASSERT_FALSE(results.empty());
+    for (const auto& r : results) {  // every finding is from small.py, none from big.py
+        EXPECT_NE(r.dump().find("small.py"), std::string::npos);
+        EXPECT_EQ(r.dump().find("big.py"), std::string::npos);
+    }
+}
+
+TEST_F(ScanCmdTest, InvalidMaxFileBytesIsInfraError) {
+    EXPECT_EQ(cmd_scan(ctx, {"--max-file-bytes=lots", "--rules=" + rules_path.string()}),
+              to_int(ExitCode::InfraError));
+}
+
+// A threshold of none blocks nothing: findings stay advisory.
+TEST_F(ScanCmdTest, FailOnNoneNeverBlocks) {
+    write_python_fixture();
+    write_rules_yaml();
+    auto argv = base_argv();
+    argv.push_back("--rules=" + rules_path.string());
+    argv.push_back("--no-taint");
+    argv.push_back("--no-reach");
+    argv.push_back("--fail-on=none");
+    EXPECT_EQ(cmd_scan(ctx, argv), to_int(ExitCode::AdvisoryFindings));
+}
+
 TEST_F(ScanCmdTest, TaintOnlyScanOnCFixtureProducesSarif) {
     write_c_fixture();
     auto argv = base_argv();

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Euxis commit-msg hook: reject a subject over 50 characters (AGENTS.md).
+# Same rule as CI: scripts/architecture/check_commit_subjects.py.
+# Install: euxis-hooks install (or symlink into .git/hooks/)
+set -euo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+exec python3 "${repo_root}/scripts/architecture/check_commit_subjects.py" --message-file "$1"

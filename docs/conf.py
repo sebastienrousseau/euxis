@@ -2,7 +2,9 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
 import os
+import re
 import sys
+from pathlib import Path
 from datetime import datetime
 
 # NOTE: Python package paths removed — the former euxis-core, euxis-cli,
@@ -14,10 +16,13 @@ from datetime import datetime
 # -- Project information -----------------------------------------------------
 
 project = "Euxis"
-copyright = f"{datetime.now().year}, Euxis Fleet"
-author = "Euxis Fleet"
-version = "0.0.19"
-release = "v0.0.19"
+_year = datetime.now().year
+copyright = f"{_year} Sebastien Rousseau"
+author = "Sebastien Rousseau"
+# The version is set once, in CMakeLists.txt's project(euxis VERSION ...).
+_cmake = (Path(__file__).resolve().parents[1] / "CMakeLists.txt").read_text(encoding="utf-8")
+version = re.search(r"project\(euxis VERSION (\S+)", _cmake).group(1)
+release = f"v{version}"
 
 # -- General configuration ---------------------------------------------------
 
@@ -45,6 +50,7 @@ myst_suppress_warnings = ["xref_missing"]
 # Suppress warnings for missing cross-references in markdown
 myst_url_schemes = ["http", "https", "mailto"]
 suppress_warnings = [
+    "misc.highlighting_failure",  # mermaid blocks and "…" in sample JSON
     "myst.xref_missing",
     "toc.not_included",
     "autodoc.import_object",
@@ -66,7 +72,6 @@ exclude_patterns = [
     "Thumbs.db",
     ".DS_Store",
     "**/.git",
-    "mkdocs.yml",
     "**/README.md",
     "**/*.orig",
 ]
@@ -79,6 +84,10 @@ templates_path = ["_templates"]
 html_theme = "furo"
 html_title = "Euxis Documentation"
 html_static_path = ["_static"]
+# _templates/page.html renders the linked "© <year> Sebastien Rousseau"
+# footer line; furo escapes `copyright`, so its own line is turned off.
+html_show_copyright = False
+html_context = {"copyright_year": _year}
 
 # Theme options
 html_theme_options = {

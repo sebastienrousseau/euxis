@@ -15,14 +15,14 @@ Squads are pre-configured teams of agents with complementary skills, a designate
 
 ```bash
 # Deploy entire build squad for engineering tasks
-euxis-squad deploy build "Implement OAuth2 authentication with tests"
+euxis squad deploy build "Implement OAuth2 authentication with tests"
 
 # Get squad details and member list
-euxis-squad info quality
-euxis-squad members vision
+euxis squad info quality
+euxis squad members vision
 
 # List all available squads
-euxis-squad list
+euxis squad list
 ```
 
 ## Available Squads
@@ -142,26 +142,26 @@ cat > security-audit-manifest.json <<'EOF'
 EOF
 
 # Execute squad via dispatch
-euxis-dispatch security-audit-manifest.json
+euxis dispatch security-audit-manifest.json
 ```
 
 ## Squad Management
 
 ```bash
 # List all squads with member counts
-euxis-squad list
+euxis squad list
 
 # Get detailed squad information
-euxis-squad info <squad-id>
+euxis squad info <squad-id>
 
 # View squad members with registry details
-euxis-squad members <squad-id>
+euxis squad members <squad-id>
 
 # Validate all squad members exist in registry
-euxis-squad validate
+euxis squad validate
 
 # Deploy squad with custom task
-euxis-squad deploy <squad-id> "<task description>"
+euxis squad deploy <squad-id> "<task description>"
 ```
 
 ## Authority & Coordination
@@ -174,14 +174,14 @@ euxis-squad deploy <squad-id> "<task description>"
 ## Available Options
 
 ```bash
-# Deploy squad in specific mode
-euxis-squad deploy vision "Research blockchain scalability" --mode mesh
+# Deploy a squad on a task
+euxis squad deploy vision "Research blockchain scalability"
 
-# Deploy with provider override
-euxis-squad deploy build "Optimize performance" --provider gemini
-
-# Dry run to preview execution
-euxis-squad deploy quality "Security review" --dry-run
+# Run every member on a local Ollama model
+EUXIS_LOCAL_ONLY=1 euxis squad deploy build "Optimize performance"
 ```
+
+`squad deploy` takes the squad and the task and no flags: there is no
+mode, provider or dry-run switch yet.
 
 **See Also**: [Playbooks](playbooks.md) for multi-phase workflows, [Agents](agents.md) for individual specialist reference.

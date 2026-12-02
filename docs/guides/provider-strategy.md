@@ -128,10 +128,8 @@ configs without requiring a restart. This enables:
 
 ## Observability
 
-Route decisions are logged with `route_reason` and `task_class` fields
-in the verdict artifact, enabling post-hoc analysis of routing behavior.
-
-```bash
-# See routing decisions for a run
-euxis check --provider-verbose .
-```
+The router gives each decision a reason (`route_reason`, for example
+`tier-based: code`) and a task class. Neither is shown or written to the
+verdict artifact yet: there is no command-line switch for the router's
+verbose mode, and the artifact has no routing fields. Exposing them is
+planned.

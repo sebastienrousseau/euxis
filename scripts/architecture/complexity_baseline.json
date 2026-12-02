@@ -110,12 +110,6 @@
       "halstead_difficulty": 31.45,
       "length": 43
     },
-    "apps/cli/src/certification.cpp::euxis::cli::certification::detail::gate_commit_signing( const fs :: path & target , int window , const std :: string & since_ref , bool strict)": {
-      "ccn": 10,
-      "cognitive": 13,
-      "halstead_difficulty": 37.1,
-      "length": 51
-    },
     "apps/cli/src/certification.cpp::euxis::cli::certification::detail::gate_docs_accuracy( const fs :: path & target , const std :: vector<std::string> & known_commands)": {
       "ccn": 24,
       "cognitive": 43,
@@ -153,10 +147,10 @@
       "length": 7
     },
     "apps/cli/src/cmd/attest.cpp::euxis::cli::cmd::cmd_attest( Context & , const std :: vector<std::string> & argv)": {
-      "ccn": 21,
-      "cognitive": 25,
-      "halstead_difficulty": 48.32,
-      "length": 125
+      "ccn": 20,
+      "cognitive": 23,
+      "halstead_difficulty": 43.64,
+      "length": 115
     },
     "apps/cli/src/cmd/attest.cpp::euxis::cli::cmd::parse_attest_args( const std :: vector<std::string> & argv)": {
       "ccn": 12,
@@ -273,10 +267,10 @@
       "length": 33
     },
     "apps/cli/src/cmd/fleet.cpp::euxis::cli::cmd::cmd_playbook( Context & ctx , const std :: vector<std::string> & args)": {
-      "ccn": 400,
-      "cognitive": 783,
-      "halstead_difficulty": 115.68,
-      "length": 1490
+      "ccn": 386,
+      "cognitive": 769,
+      "halstead_difficulty": 114.41,
+      "length": 1478
     },
     "apps/cli/src/cmd/fleet.cpp::euxis::cli::cmd::cmd_squad( Context & ctx , const std :: vector<std::string> & args)": {
       "ccn": 28,
@@ -399,10 +393,10 @@
       "length": 160
     },
     "apps/cli/src/cmd/lifecycle.cpp::euxis::cli::cmd::cmd_self( Context & ctx , const std :: vector<std::string> & args)": {
-      "ccn": 38,
-      "cognitive": 80,
-      "halstead_difficulty": 67.96,
-      "length": 176
+      "ccn": 34,
+      "cognitive": 64,
+      "halstead_difficulty": 62.0,
+      "length": 161
     },
     "apps/cli/src/cmd/lifecycle.cpp::euxis::cli::cmd::cmd_uninstall( Context & ctx , const std :: vector<std::string> & args)": {
       "ccn": 27,
@@ -452,35 +446,17 @@
       "halstead_difficulty": 30.14,
       "length": 24
     },
-    "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::cmd_scan( Context & , const std :: vector<std::string> & argv)": {
-      "ccn": 22,
-      "cognitive": 31,
-      "halstead_difficulty": 37.84,
-      "length": 128
-    },
-    "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::collect_target_files( const ScanArgs & args)": {
-      "ccn": 10,
-      "cognitive": 15,
-      "halstead_difficulty": 33.57,
-      "length": 36
-    },
-    "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::deserialize_findings( const std :: string & json_str)": {
-      "ccn": 14,
-      "cognitive": 22,
-      "halstead_difficulty": 42.23,
-      "length": 51
-    },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::parse_args( const std :: vector<std::string> & argv)": {
       "ccn": 29,
       "cognitive": 55,
-      "halstead_difficulty": 39.51,
-      "length": 67
+      "halstead_difficulty": 35.8,
+      "length": 65
     },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::scan_file_compute( const std :: filesystem :: path & file , const ScanArgs & args , const std :: vector<euxis::scan::RulePack> & packs , const std :: string & ruleset_hash , euxis :: cache :: ScanCache * cache)": {
-      "ccn": 20,
-      "cognitive": 23,
-      "halstead_difficulty": 37.49,
-      "length": 98
+      "ccn": 18,
+      "cognitive": 18,
+      "halstead_difficulty": 36.42,
+      "length": 86
     },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::walk_target( ScanContext & ctx , const ScanArgs & args)": {
       "ccn": 11,
@@ -563,7 +539,7 @@
     "apps/cli/src/cmd/specialized.cpp::euxis::cli::cmd::cmd_tui_ex( Context & ctx , const std :: vector<std::string> & args , std :: istream & input)": {
       "ccn": 59,
       "cognitive": 113,
-      "halstead_difficulty": 70.46,
+      "halstead_difficulty": 69.91,
       "length": 220
     },
     "apps/cli/src/cmd/specialized.cpp::euxis::cli::cmd::cmd_voice_ex( Context & ctx , const std :: vector<std::string> & args , std :: istream & input)": {
@@ -589,12 +565,6 @@
       "cognitive": 12,
       "halstead_difficulty": 33.53,
       "length": 33
-    },
-    "apps/cli/src/cmd/surface.cpp::euxis::cli::cmd::parse_common( const std :: vector<std::string> & args , const std :: vector<std::string> & skip_flags = { })": {
-      "ccn": 13,
-      "cognitive": 16,
-      "halstead_difficulty": 46.55,
-      "length": 27
     },
     "apps/cli/src/cmd/system.cpp::euxis::cli::cmd::cmd_cross_platform_verify( Context & ctx , const std :: vector<std::string> &)": {
       "ccn": 10,
@@ -642,7 +612,7 @@
       "ccn": 20,
       "cognitive": 28,
       "halstead_difficulty": 40.66,
-      "length": 149
+      "length": 148
     },
     "apps/cli/src/cmd/vulndb.cpp::euxis::cli::cmd::run_query( const std :: vector<std::string> & args)": {
       "ccn": 20,
@@ -657,10 +627,10 @@
       "length": 87
     },
     "apps/cli/src/engine.cpp::euxis::cli::Engine::run( const std :: vector<std::string> & args)": {
-      "ccn": 17,
-      "cognitive": 17,
-      "halstead_difficulty": 29.13,
-      "length": 64
+      "ccn": 15,
+      "cognitive": 14,
+      "halstead_difficulty": 28.47,
+      "length": 54
     },
     "apps/cli/src/lang_detect.cpp::euxis::cli::detect_languages( const std :: string & root_dir)": {
       "ccn": 21,
@@ -1304,12 +1274,6 @@
       "halstead_difficulty": 30.4,
       "length": 33
     },
-    "apps/gateway/src/gateway_main.cpp::euxis::gateway::gateway_main( int argc , char * argv [ ] , bool start_server)": {
-      "ccn": 8,
-      "cognitive": 12,
-      "halstead_difficulty": 30.41,
-      "length": 41
-    },
     "apps/gateway/src/mcp.cpp::euxis::gateway::McpHost::handle_request( const nlohmann :: json & request)": {
       "ccn": 12,
       "cognitive": 10,
@@ -1339,18 +1303,6 @@
       "cognitive": 15,
       "halstead_difficulty": 27.68,
       "length": 38
-    },
-    "apps/gateway/src/server.cpp::euxis::gateway::GatewayServer::setup_ws_handlers()": {
-      "ccn": 12,
-      "cognitive": 18,
-      "halstead_difficulty": 28.89,
-      "length": 58
-    },
-    "apps/gateway/src/websocket.cpp::euxis::gateway::WebSocketHub::start()": {
-      "ccn": 8,
-      "cognitive": 26,
-      "halstead_difficulty": 23.2,
-      "length": 49
     },
     "apps/gateway/tests/test_server.cpp::euxis::gateway::TEST_F( GatewayServerTest , StartAndStopWithClient)": {
       "ccn": 2,
@@ -1490,23 +1442,17 @@
       "halstead_difficulty": 39.03,
       "length": 44
     },
-    "libs/bridge/src/executor.cpp::euxis::bridge::SkillExecutor::spawn_sandboxed( const std :: filesystem :: path & entrypoint , const std :: vector<std::string> & env)": {
-      "ccn": 12,
-      "cognitive": 10,
-      "halstead_difficulty": 30.66,
-      "length": 55
-    },
     "libs/bridge/src/executor.cpp::euxis::bridge::safe_spawn( const std :: vector<std::string> & argv , const std :: vector<std::string> & env_vars , int timeout_seconds = 60)": {
-      "ccn": 16,
-      "cognitive": 25,
-      "halstead_difficulty": 44.68,
-      "length": 96
+      "ccn": 13,
+      "cognitive": 16,
+      "halstead_difficulty": 43.24,
+      "length": 89
     },
     "libs/bridge/src/executor.cpp::euxis::bridge::safe_spawn_posix( const std :: vector<std::string> & argv , const std :: vector<std::string> & env_vars , int timeout_seconds = 60)": {
-      "ccn": 16,
-      "cognitive": 19,
-      "halstead_difficulty": 47.28,
-      "length": 96
+      "ccn": 12,
+      "cognitive": 14,
+      "halstead_difficulty": 44.7,
+      "length": 89
     },
     "libs/bridge/src/importer.cpp::euxis::bridge::ClawHubImporter::import_skill( const std :: filesystem :: path & skill_dir)": {
       "ccn": 10,
@@ -2078,18 +2024,6 @@
       "halstead_difficulty": 19.72,
       "length": 28
     },
-    "libs/scan/src/rule_loader.cpp::euxis::scan::build_pattern_from_node( const YAML :: Node & node)": {
-      "ccn": 15,
-      "cognitive": 16,
-      "halstead_difficulty": 34.56,
-      "length": 53
-    },
-    "libs/scan/src/rule_loader.cpp::euxis::scan::build_rule_pattern( const YAML :: Node & rule_node)": {
-      "ccn": 11,
-      "cognitive": 11,
-      "halstead_difficulty": 32.41,
-      "length": 30
-    },
     "libs/scan/src/rule_loader.cpp::euxis::scan::extract_first_cwe( const YAML :: Node & metadata)": {
       "ccn": 8,
       "cognitive": 7,
@@ -2101,12 +2035,6 @@
       "cognitive": 11,
       "halstead_difficulty": 36.28,
       "length": 18
-    },
-    "libs/scan/src/rule_loader.cpp::euxis::scan::load_rules_yaml( std :: string_view yaml , std :: string name)": {
-      "ccn": 8,
-      "cognitive": 8,
-      "halstead_difficulty": 32.62,
-      "length": 45
     },
     "libs/security/src/finding.cpp::euxis::security::owasp_id( OwaspCategory c)": {
       "ccn": 12,
@@ -2157,10 +2085,10 @@
       "length": 34
     },
     "libs/taint/src/analyzer.cpp::euxis::taint::bfs_from_source( const Graph & graph , NodeId source , const std :: vector<ClassificationEntry> & roles , const TaintSpec & spec , std :: vector<TaintFlow> & flows , AnalysisStats & stats)": {
-      "ccn": 16,
-      "cognitive": 35,
-      "halstead_difficulty": 39.7,
-      "length": 84
+      "ccn": 14,
+      "cognitive": 29,
+      "halstead_difficulty": 39.1,
+      "length": 81
     },
     "libs/taint/src/analyzer.cpp::euxis::taint::classify_all( const Graph & graph , const euxis :: parse :: Ast & ast , const TaintSpec & spec , AnalysisStats & stats)": {
       "ccn": 12,
@@ -2171,14 +2099,8 @@
     "libs/taint/src/analyzer.cpp::euxis::taint::flows_to_findings( const AnalysisResult & result , const euxis :: cpg :: Graph & graph , const std :: string & file_path)": {
       "ccn": 6,
       "cognitive": 9,
-      "halstead_difficulty": 51.26,
-      "length": 65
-    },
-    "libs/taint/src/analyzer.cpp::euxis::taint::fnv1a( std :: string_view a , std :: string_view b , std :: string_view c , std :: string_view d , std :: uint32_t e)": {
-      "ccn": 3,
-      "cognitive": 3,
-      "halstead_difficulty": 31.2,
-      "length": 17
+      "halstead_difficulty": 36.78,
+      "length": 43
     },
     "libs/taint/src/builtin_specs.cpp::euxis::taint::builtin_specs()": {
       "ccn": 1,
@@ -2197,22 +2119,16 @@
       "cognitive": 122,
       "halstead_difficulty": 51.02,
       "length": 97
-    },
-    "libs/vulndb/src/osv_client.cpp::euxis::vulndb::post_with_retry( const OsvClientConfig & cfg , const std :: string & body)": {
-      "ccn": 9,
-      "cognitive": 14,
-      "halstead_difficulty": 37.64,
-      "length": 38
     }
   },
   "files": {
-    "apps/cli/src/auth_profile_store.cpp": 573,
-    "apps/cli/src/certification.cpp": 1143,
-    "apps/cli/src/cmd/fleet.cpp": 3205,
+    "apps/cli/src/auth_profile_store.cpp": 570,
+    "apps/cli/src/certification.cpp": 1093,
+    "apps/cli/src/cmd/fleet.cpp": 3194,
     "apps/cli/src/cmd/infra.cpp": 540,
     "apps/cli/src/cmd/knowledge.cpp": 620,
-    "apps/cli/src/cmd/lifecycle.cpp": 919,
-    "apps/cli/src/cmd/scan.cpp": 769,
+    "apps/cli/src/cmd/lifecycle.cpp": 915,
+    "apps/cli/src/cmd/scan.cpp": 708,
     "apps/cli/src/cmd/specialized.cpp": 1351,
     "apps/cli/src/cmd/system.cpp": 703,
     "apps/cli/src/provider_router.cpp": 743,

@@ -2,7 +2,7 @@
 
 Euxis is a C++23 multi-agent code-certification toolkit. The system is a stack of 27 static libraries under `libs/` feeding four binaries under `apps/`, all driven by CMake 3.28 with FetchContent for third-party dependencies. The same agent fleet (53 agents, 6 squads under `data/agents/`) the original shell prototype defined now executes against the C++ runtime.
 
-**Version:** v0.0.19
+**Version:** v0.0.20
 
 ## System layers
 
@@ -63,7 +63,7 @@ The system is layered top-down with strict downward dependencies — no upward c
 
 `libs/scan` is the OpenGrep-compatible rule-pack ingester and engine. `libs/cpg` builds the code-property graph (AST + CFG + DDG triad) on top of `libs/parse` (tree-sitter for C, C++, Rust, Go, Python, JavaScript, TypeScript, Java). `libs/taint` runs forward data-flow propagation on the CPG; `libs/reach` does reachability analysis for the audit phase.
 
-`libs/security` carries the canonical `Finding` type, SARIF taxa, severity / confidence enums, and the `EnsembleVote` shape the ensemble runner attaches. `libs/sbom` emits CycloneDX 1.6, SPDX 3.0.1, and OpenVEX. `libs/sca` parses Cargo.lock and package-lock.json and feeds the SBOM stack. `libs/slopsquatting` is the typosquat guard (Spracklen USENIX 2025). `libs/attest` carries Sigstore-signed in-toto / DSSE / SLSA evidence-bundle emission.
+`libs/security` carries the canonical `Finding` type, SARIF taxa, severity / confidence enums, and the `EnsembleVote` shape the ensemble runner attaches. `libs/sbom` emits CycloneDX 1.6, SPDX 3.0.1, and OpenVEX. `libs/sca` parses Cargo.lock and package-lock.json and feeds the SBOM stack. `libs/slopsquatting` is the typosquat guard (Spracklen USENIX 2025). `libs/attest` carries in-toto / DSSE / SLSA evidence-bundle emission, Ed25519-signed in the Sigstore Bundle layout (keyless Sigstore signing planned).
 
 ## Foundation stack at a glance
 
@@ -120,7 +120,7 @@ Capabilities are tags attached to each agent in `registry.json`. `libs/core/rout
 │   ├── crypto/, cache/         Foundation primitives
 │   └── ...                     and 8 more
 ├── apps/cli/CMakeLists.txt     The wiring is CMake, not shell sourcing
-├── CMakeLists.txt              Root: project(euxis VERSION 0.0.19 LANGUAGES CXX)
+├── CMakeLists.txt              Root: project(euxis VERSION 0.0.20 LANGUAGES CXX)
 ├── cmake/                      Custom modules (EuxisStdModule, EuxisDocs, ...)
 ├── build/cmake-build/          Default build tree
 ├── data/agents/                Registry, squads, prompts
@@ -156,4 +156,4 @@ Add the capability identifier to `data/agents/registry.json` on the agents that 
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

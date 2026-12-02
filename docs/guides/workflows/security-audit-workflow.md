@@ -1,5 +1,7 @@
 # Security Audit Workflow
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **Find vulnerabilities before attackers do.**
 
 This guide walks you through a comprehensive security audit using Euxis agents.
@@ -27,7 +29,7 @@ Threat Model → Vulnerability Scan → Deep Audit → Remediation → Verificat
 
 Start by understanding what you're protecting.
 
-```bash
+```text
 euxis sentinel "Identify threat vectors for the user authentication system"
 ```
 
@@ -76,13 +78,13 @@ The sentinel will:
 
 Run automated checks for common vulnerabilities.
 
-```bash
+```text
 euxis pentester "Scan the login endpoint for OWASP Top 10 vulnerabilities"
 ```
 
 Check for specific issues:
 
-```bash
+```text
 # SQL injection
 euxis pentester "Test for SQL injection in the search API"
 
@@ -102,7 +104,7 @@ euxis pentester "Test for authentication bypass in password reset flow"
 For comprehensive analysis, deploy the Quality squad.
 
 ```bash
-euxis-squad deploy quality "Full security audit of the payment processing module"
+euxis squad deploy quality "Full security audit of the payment processing module"
 ```
 
 This deploys 8 agents in parallel:
@@ -131,7 +133,7 @@ The Seal combo runs: `sentinel → cryptographer → pentester → reviewer`
 
 Fix identified vulnerabilities with targeted agents.
 
-```bash
+```text
 # Fix security issues
 euxis debugger "Fix the SQL injection vulnerability in search.py:142"
 
@@ -150,20 +152,20 @@ euxis maintainer "Upgrade vulnerable dependencies identified in security scan"
 
 Confirm fixes don't introduce regressions.
 
-```bash
+```text
 euxis tester "Write security regression tests for the SQL injection fix"
 ```
 
 Re-run the security scan:
 
-```bash
+```text
 euxis pentester "Verify SQL injection fix in search endpoint"
 ```
 
 For full verification:
 
 ```bash
-euxis-playbook run verify-everything "Confirm security audit remediation"
+euxis playbook run verify-everything "Confirm security audit remediation"
 ```
 
 ✅ **Checkpoint:** All fixes verified. No regressions.
@@ -175,14 +177,14 @@ euxis-playbook run verify-everything "Confirm security audit remediation"
 Store findings for future reference.
 
 ```bash
-euxis-cortex remember "Security audit-02: Found and fixed SQL injection in search, XSS in comments, added CSP headers" "pentester" --type episodic
+euxis cortex remember "Security audit-02: Found and fixed SQL injection in search, XSS in comments, added CSP headers" "pentester" --type episodic
 
-euxis-cortex remember "PROCEDURAL: Before any release touching auth: run euxis-squad deploy quality" "sentinel" --type procedural
+euxis cortex remember "PROCEDURAL: Before any release touching auth: run euxis-squad deploy quality" "sentinel" --type procedural
 ```
 
 Set up ongoing monitoring:
 
-```bash
+```text
 euxis telemetrist "Add security event logging for failed authentication attempts"
 ```
 
@@ -194,12 +196,12 @@ euxis telemetrist "Add security event logging for failed authentication attempts
 
 | Task | Command |
 |------|---------|
-| Threat modeling | `euxis sentinel "<system>"` |
-| Quick vulnerability scan | `euxis pentester "<target>"` |
+| Threat modeling | sentinel agent: `"<system>"` |
+| Quick vulnerability scan | pentester agent: `"<target>"` |
 | Full security audit | `euxis-squad deploy quality "<scope>"` |
 | Crypto audit | `euxis combo run seal "<system>"` |
-| Compliance check | `euxis auditor "<requirement>"` |
-| Security testing | `euxis tester "Security tests for <fix>"` |
+| Compliance check | auditor agent: `"<requirement>"` |
+| Security testing | tester agent: `"Security tests for <fix>"` |
 
 ---
 
@@ -236,4 +238,4 @@ euxis telemetrist "Add security event logging for failed authentication attempts
 
 ---
 
-*Euxis v0.0.19 · Build something that matters.*
+*Euxis v0.0.20 · Build something that matters.*

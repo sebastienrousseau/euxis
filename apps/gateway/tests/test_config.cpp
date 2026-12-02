@@ -9,7 +9,7 @@ namespace {
 TEST(GatewayConfigTest, DefaultValues) {
     GatewayConfig c;
     EXPECT_EQ(c.port, 8080);
-    EXPECT_EQ(c.host, "0.0.0.0");
+    EXPECT_EQ(c.host, "127.0.0.1");
     EXPECT_EQ(c.timeouts.webhook, 5);
 }
 
@@ -46,7 +46,7 @@ TEST(GatewayConfigTest, LoadFromFileNonexistent) {
     auto c = GatewayConfig::load_from_file("/tmp/euxis_no_such_config_file.json");
     // Returns default config when file doesn't exist
     EXPECT_EQ(c.port, 8080);
-    EXPECT_EQ(c.host, "0.0.0.0");
+    EXPECT_EQ(c.host, "127.0.0.1");
 }
 
 // --- Coverage: config.cpp line 21 (from_json without timeouts section) ---

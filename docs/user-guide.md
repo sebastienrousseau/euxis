@@ -1,8 +1,10 @@
 # Euxis User Guide
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 Euxis runs cryptographically-signed code audits at native speed using a multi-agent fleet routed across multiple LLM providers. This page is the one-screen overview of the CLI surface; the deep reference (full flag listings, agent fleet matrix, provider routing rules) lives at [`guides/user-guide.md`](guides/user-guide.md).
 
-**Version:** v0.0.19
+**Version:** v0.0.20
 
 ## Quick Start
 
@@ -42,7 +44,7 @@ Each command takes an optional target path; absent it, the current directory is 
 
 ## Advanced Commands
 
-```bash
+```text
 # Run a playbook by name (composes multiple agents in a fixed sequence)
 euxis playbook verify-everything .
 

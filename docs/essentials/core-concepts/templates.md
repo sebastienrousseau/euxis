@@ -177,7 +177,7 @@ cp ~/.euxis/config/templates/playbook.json \
 $EDITOR ~/.euxis/config/playbooks/my-workflow.json
 
 # Test with dry run
-euxis-playbook run my-workflow "Test goal" --dry-run
+euxis playbook run my-workflow "Test goal" --dry-run
 ```
 
 ### Create New Pattern
@@ -191,7 +191,7 @@ cp ~/.euxis/config/templates/pattern.md \
 $EDITOR ~/.euxis/config/patterns/MYCAT-001.md
 
 # Validate pattern format
-euxis-lint
+euxis lint
 ```
 
 ## Best Practices
@@ -201,4 +201,4 @@ euxis-lint
 3. **Validate after creation**: Run lint/certify checks
 4. **Document customizations**: Note deviations from template
 
-**See Also**: [Agents](agents.md), [Playbooks](playbooks.md), [Patterns](../guides/user-guide.md#patterns)
+**See Also**: [Agents](agents.md), [Playbooks](playbooks.md), [Patterns](../../guides/user-guide.md#patterns)

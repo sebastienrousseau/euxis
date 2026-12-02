@@ -1,8 +1,10 @@
 # Euxis User Guide
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **Enterprise Unified eXecution Intelligence System**
 
-Version v0.0.19
+Version v0.0.20
 
 ## Getting Started
 
@@ -151,7 +153,7 @@ Core agents block progress when necessary. System requires all twelve.
 
 Fleet agents execute work within scope. They do not override core authority. For the current list and descriptions, use:
 
-- `euxis agents`
+- `euxis agent list`
 - [Fleet Guide](fleet-guide.md)
 
 **For the complete agent registry, governance document, and detailed authority model, see [CONSTITUTION.md](../policies/CONSTITUTION.md).**
@@ -194,7 +196,7 @@ When no provider is specified, Euxis uses the default provider and a fallback ch
 
 You can override routing per command by passing a provider as the last argument:
 
-```bash
+```text
 euxis architect "Review the auth module" ollama
 ```
 
@@ -225,12 +227,12 @@ The Cortex classifies memories into three types:
 
 ```bash
 # Store typed memories
-euxis-cortex remember "Fixed null pointer in auth.py" "debugger" --type episodic
-euxis-cortex remember "API uses OAuth 2.0 with PKCE" "architect" --type semantic
-euxis-cortex remember "CONTRAINDICATION: Never retry with expired tokens" "debugger" --type procedural
+euxis cortex remember "Fixed null pointer in auth.py" "debugger" --type episodic
+euxis cortex remember "API uses OAuth 2.0 with PKCE" "architect" --type semantic
+euxis cortex remember "CONTRAINDICATION: Never retry with expired tokens" "debugger" --type procedural
 
 # Recall with type filter
-euxis-cortex recall "authentication" --type procedural
+euxis cortex recall "authentication" --type procedural
 ```
 
 ## 3-Layer Self-Correction
@@ -283,7 +285,7 @@ Euxis routes tasks to the optimal AI provider based on semantic classification.
 | Surgical edits | Aider | Claude, Ollama |
 | Terminal automation | Kiro | ShellGPT, Claude |
 
-Configuration: [`data/config/provider_strategy.json`](../../config/provider_strategy.json).
+Configuration: [`data/config/provider_strategy.json`](../../data/config/provider_strategy.json).
 
 Override per task class with environment variables:
 - `EUXIS_DEFAULT_RESEARCH_PROVIDER`
@@ -322,4 +324,4 @@ euxis health                                # Fleet integrity
 
 ---
 
-Euxis v0.0.19 · [euxis.co](https://euxis.co)
+Euxis v0.0.20 · [euxis.co](https://euxis.co)

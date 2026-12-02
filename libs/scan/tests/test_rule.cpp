@@ -1,6 +1,7 @@
-#include <gtest/gtest.h>
-
 #include "euxis/scan/rule.hpp"
+#include "euxis/scan/rule_loader.hpp"
+
+#include <gtest/gtest.h>
 
 namespace euxis::scan {
 namespace {
@@ -83,4 +84,54 @@ TEST(ParseOwaspToken, UnknownReturnsNullopt) {
 }
 
 } // namespace
+
+// The cache keys on this: anything that changes results must change it.
+TEST(CanonicalText, CoversThePatternTreeLanguagesAndSeverity) {
+    const auto load = [](const char* yaml) { return euxis::scan::load_rules_yaml(yaml).value(); };
+    const auto base = load(R"(
+rules:
+  - id: r
+    message: m
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: "eval("
+      - pattern-not: "safe_eval("
+)");
+    const auto nested = load(R"(
+rules:
+  - id: r
+    message: m
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: "eval("
+      - pattern-not: "other_eval("
+)");
+    const auto language = load(R"(
+rules:
+  - id: r
+    message: m
+    severity: ERROR
+    languages: [javascript]
+    patterns:
+      - pattern: "eval("
+      - pattern-not: "safe_eval("
+)");
+    const auto severity = load(R"(
+rules:
+  - id: r
+    message: m
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: "eval("
+      - pattern-not: "safe_eval("
+)");
+    EXPECT_EQ(canonical_text(base), canonical_text(base));
+    EXPECT_NE(canonical_text(base), canonical_text(nested));
+    EXPECT_NE(canonical_text(base), canonical_text(language));
+    EXPECT_NE(canonical_text(base), canonical_text(severity));
+}
+
 } // namespace euxis::scan

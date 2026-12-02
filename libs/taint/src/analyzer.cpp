@@ -153,58 +153,38 @@ void bfs_from_source(
             continue;
         }
 
-        // Expand along Ddg edges. Iterating graph.edges() is O(E)
-        // per pop, giving O(V·E) overall — fine for the per-file
-        // graphs euxis scans.
-        for (const auto& e : graph.edges()) {
-            if (e.kind != EdgeKind::Ddg) continue;
-            if (e.source != current) continue;
-            if (visited.find(e.target.value) != visited.end()) continue;
-            visited.insert(e.target.value);
+        // Expand along Ddg edges: O(out-degree) per pop via the
+        // graph's adjacency index.
+        for (const NodeId next : graph.successors(current, EdgeKind::Ddg)) {
+            if (!visited.insert(next.value).second)
+                continue;
             auto extended = path;
-            extended.push_back(e.target);
+            extended.push_back(next);
             frontier.push(std::move(extended));
         }
     }
 }
 
-auto fnv1a(std::string_view a, std::string_view b,
-           std::string_view c, std::string_view d,
-           std::uint32_t e) -> std::uint64_t {
-    std::uint64_t h = 0xcbf29ce484222325ULL;
-    auto absorb_str = [&](std::string_view s) {
-        for (unsigned char ch : s) {
-            h ^= ch;
-            h *= 0x100000001b3ULL;
-        }
-    };
-    absorb_str(a); absorb_str(b); absorb_str(c); absorb_str(d);
-    for (int i = 3; i >= 0; --i) {
-        h ^= (e >> (i * 8)) & 0xFFU;
-        h *= 0x100000001b3ULL;
-    }
-    return h;
+auto location_of(const Node& node, const std::string& file) -> euxis::security::SourceLocation {
+    euxis::security::SourceLocation loc;
+    loc.path = file;
+    loc.start_line = static_cast<int>(node.range.start_row + 1);
+    loc.start_column = static_cast<int>(node.range.start_column + 1);
+    loc.end_line = static_cast<int>(node.range.end_row + 1);
+    loc.end_column = static_cast<int>(node.range.end_column + 1);
+    return loc;
 }
 
-auto stable_fingerprint(std::string_view rule_id,
-                        std::string_view file,
-                        std::string_view source_raw_kind,
-                        std::string_view sink_raw_kind,
-                        std::uint32_t sink_line) -> std::string {
-    std::uint64_t h = fnv1a(rule_id, file, source_raw_kind, sink_raw_kind, sink_line);
-    static constexpr std::array<char, 16> hex{
-        '0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f',
-    };
-    std::string out;
-    out.reserve(32);
-    auto append = [&](std::uint64_t v) {
-        for (int i = 15; i >= 0; --i) {
-            out.push_back(hex[(v >> (i * 4)) & 0xF]);
-        }
-    };
-    append(h);
-    append(h ^ 0x5a5a5a5a5a5a5a5aULL);
-    return out;
+// Content, not position: the rule (which names the source and sink
+// specs), the path, the enclosing symbol, both nodes' names, and an
+// ordinal for identical repeats in the file.
+auto taint_fingerprint(const std::string& rule_id, const std::string& path,
+                       const euxis::cpg::Graph& graph, const Node& source, const Node& sink,
+                       std::unordered_map<std::string, int>& repeats) -> std::string {
+    const auto symbol = euxis::cpg::enclosing_symbol(graph, sink.id);
+    const auto key = rule_id + '\0' + std::string{symbol} + '\0' + source.name + '\0' + sink.name;
+    return euxis::security::fingerprint_of(
+        {rule_id, path, symbol, source.name, sink.name, std::to_string(repeats[key]++)});
 }
 
 } // namespace
@@ -231,6 +211,8 @@ auto flows_to_findings(const AnalysisResult& result,
     -> std::vector<euxis::security::Finding> {
     std::vector<euxis::security::Finding> out;
     out.reserve(result.flows.size());
+    const auto path = euxis::security::normalised_path(file_path);
+    std::unordered_map<std::string, int> repeats;  // identical keys in this file
 
     for (const auto& flow : result.flows) {
         const Node* sink_node   = graph.get(flow.sink_node);
@@ -251,40 +233,16 @@ auto flows_to_findings(const AnalysisResult& result,
 
         f.severity   = euxis::security::Severity::High;
         f.confidence = euxis::security::Confidence::Probable;
-        f.source     = euxis::security::RuleSource::LlmInferred;
+        f.source = euxis::security::RuleSource::EuxisCore;  // deterministic, first-party
 
-        euxis::security::SourceLocation primary;
-        primary.path         = file_path;
-        primary.start_line   = static_cast<int>(sink_node->range.start_row + 1);
-        primary.start_column = static_cast<int>(sink_node->range.start_column + 1);
-        primary.end_line     = static_cast<int>(sink_node->range.end_row + 1);
-        primary.end_column   = static_cast<int>(sink_node->range.end_column + 1);
-        f.primary_location = primary;
-
-        euxis::security::SourceLocation src_loc;
-        src_loc.path         = file_path;
-        src_loc.start_line   = static_cast<int>(source_node->range.start_row + 1);
-        src_loc.start_column = static_cast<int>(source_node->range.start_column + 1);
-        src_loc.end_line     = static_cast<int>(source_node->range.end_row + 1);
-        src_loc.end_column   = static_cast<int>(source_node->range.end_column + 1);
-        f.related_locations.push_back(src_loc);
-
+        f.primary_location = location_of(*sink_node, file_path);
+        f.related_locations.push_back(location_of(*source_node, file_path));
         for (std::size_t i = 1; i + 1 < flow.path.size(); ++i) {
-            const Node* hop = graph.get(flow.path[i]);
-            if (hop == nullptr) continue;
-            euxis::security::SourceLocation hop_loc;
-            hop_loc.path         = file_path;
-            hop_loc.start_line   = static_cast<int>(hop->range.start_row + 1);
-            hop_loc.start_column = static_cast<int>(hop->range.start_column + 1);
-            hop_loc.end_line     = static_cast<int>(hop->range.end_row + 1);
-            hop_loc.end_column   = static_cast<int>(hop->range.end_column + 1);
-            f.related_locations.push_back(hop_loc);
+            if (const Node* hop = graph.get(flow.path[i]))
+                f.related_locations.push_back(location_of(*hop, file_path));
         }
-
-        f.stable_fingerprint = stable_fingerprint(
-            f.rule_id, file_path,
-            source_node->raw_kind, sink_node->raw_kind,
-            sink_node->range.start_byte);
+        f.stable_fingerprint =
+            taint_fingerprint(f.rule_id, path, graph, *source_node, *sink_node, repeats);
 
         out.push_back(std::move(f));
     }

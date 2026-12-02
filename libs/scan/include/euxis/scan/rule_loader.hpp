@@ -16,6 +16,10 @@ struct LoadError {
     int line{0};
 };
 
+/// "file:line: message", e.g. "rules.yaml:4: rules[0]: rule 'x':
+/// unknown language 'klingon'" (file and line when known).
+[[nodiscard]] auto describe(const LoadError& error) -> std::string;
+
 /// Parse a YAML document containing an OpenGrep rule pack
 /// (`rules: [...]` at the top level). `name` is recorded on the
 /// returned RulePack for diagnostics.

@@ -16,9 +16,5 @@
 - [ ] Code compiles with `-Werror` (no warnings)
 - [ ] Documentation updated (README.md, user-guide.md, cli-reference.md)
 - [ ] No secrets or credentials committed
-- [ ] Commits are GPG-signed
+- [ ] Commits are signed and signed off (`git commit -s`)
 - [ ] C++23 standards followed (no raw pointers, RAII, const-correct)
-
----
-THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com
-THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis

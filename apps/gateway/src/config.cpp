@@ -6,9 +6,13 @@ namespace euxis::gateway {
 
 auto GatewayConfig::from_json(const nlohmann::json& j) -> GatewayConfig {
     GatewayConfig c;
-    c.port = j.value("port", 8080);
+    // gateway.bind and gateway.port are the documented keys; the
+    // top-level host and port, read first, override them.
+    const auto& gw =
+        j.contains("gateway") && j["gateway"].is_object() ? j["gateway"] : nlohmann::json::object();
+    c.port = j.value("port", gw.value("port", 8080));
     c.ws_port = j.value("ws_port", 8081);
-    c.host = j.value("host", "0.0.0.0");
+    c.host = j.value("host", gw.value("bind", std::string{"127.0.0.1"}));
     c.raw = j;
     if (j.contains("timeouts")) {
         const auto& t = j["timeouts"];

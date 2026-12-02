@@ -88,7 +88,7 @@ twitter_site: "@wwdseb"
 twitter_title: "Multi-LLM SAST Ensemble for Financial Infrastructure"
 twitter_url: "https://sebastienrousseau.com/2026-06-18-euxis-multi-llm-sast-ensemble-financial-infrastructure-2026"
 
-excerpt: "euxis ships a multi-LLM verifier quorum (Claude, OpenAI, Gemini) over a C++23 SAST engine — Condorcet-style independent voting cuts false positives by +39.7pp on SastBench, with Sigstore-signed evidence packs that map to DORA Article 6, SR 11-7 model risk, and Basel III operational-risk capital."
+excerpt: "euxis ships a multi-LLM verifier quorum (Claude, OpenAI, Gemini) over a C++23 SAST engine — Condorcet-style independent voting cuts false positives by +39.7pp on SastBench, with signed evidence packs that map to DORA Article 6, SR 11-7 model risk, and Basel III operational-risk capital."
 
 # Humans.txt - The Humans.txt front matter (YAML).
 author_website: "https://sebastienrousseau.com"
@@ -104,15 +104,17 @@ site_software: "Static Site Generator, Rust"
 
 # Why SAST Verification Needs a Multi-LLM Ensemble for Financial Infrastructure in 2026
 
+> **Status, 2026-11-30.** The evidence packs `euxis attest` produces today are DSSE envelopes signed with a self-signed Ed25519 key, stored in the Sigstore Bundle v0.3 JSON layout and checked with `euxis verify --key=<signer.pub>`. They carry no Fulcio certificate and no Rekor entry yet: keyless signing of evidence packs is planned (WP-M3.1 of the [roadmap](../audits/2026-11-23-audit-and-roadmap.md)). Since v0.0.19 the euxis *release artefacts* (binaries, packages, SBOMs, container image) are keyless-signed with Sigstore and carry GitHub build provenance.
+
 A multi-LLM SAST ensemble matters because automated static-analysis verdicts now gate code paths inside payment switches, trading algos, custody platforms, and DORA-regulated banking infrastructure — and a single ambiguous LLM verifier reproduces its own correlated errors at scale, while a quorum of independent models converges on truth. [euxis](https://github.com/sebastienrousseau/euxis) is a pure-C++23, AGPL-licensed scanner that runs three independent LLM verifiers (Anthropic Claude, OpenAI GPT, Google Gemini) over every finding and combines the votes via a Condorcet quorum — engineered to make SAST review accurate, auditable, and regulator-ready by default.
 
 ## Quick answer
 
-**What is the euxis ensemble verifier in one sentence?** It is an open-source, C++23 SAST verification stack that runs every finding through three independent large-language-model verifiers (Claude, OpenAI, Gemini), aggregates the votes via a configurable Condorcet-style quorum, and emits a four-tier confidence ladder plus a Sigstore-signed evidence pack — engineered to make code-audit verdicts safe by default for AI-driven financial-services compliance.
+**What is the euxis ensemble verifier in one sentence?** It is an open-source, C++23 SAST verification stack that runs every finding through three independent large-language-model verifiers (Claude, OpenAI, Gemini), aggregates the votes via a configurable Condorcet-style quorum, and emits a four-tier confidence ladder plus an Ed25519-signed evidence pack, engineered to make code-audit verdicts safe by default for AI-driven financial-services compliance.
 
 ## Executive summary
 
-LLM-augmented SAST looked credible until a single-model verifier started over-confirming the engine's already-loud false positives. In 2026, code-review verdicts now gate cloud-native payment flows, trading-system upgrades, and software-supply-chain attestations under DORA, BCBS 239, and SR 11-7. Opaque single-LLM verifiers — correlated errors, no audit trail, no quorum — are an unacceptable operational and model-risk exposure. [euxis](https://github.com/sebastienrousseau/euxis) is a C++23, AGPL-licensed scanner that runs three independent LLM verifiers over every finding from its code-property-graph + taint + reachability engine. A Condorcet-style quorum aggregates the votes, attaches the per-verifier verdict to each `Finding::ensemble_votes` field, and emits the result as a Sigstore-signed in-toto + SLSA + DSSE bundle. The result is SAST re-cast as an auditable, low-false-positive, agent-accessible code-review control plane.
+LLM-augmented SAST looked credible until a single-model verifier started over-confirming the engine's already-loud false positives. In 2026, code-review verdicts now gate cloud-native payment flows, trading-system upgrades, and software-supply-chain attestations under DORA, BCBS 239, and SR 11-7. Opaque single-LLM verifiers — correlated errors, no audit trail, no quorum — are an unacceptable operational and model-risk exposure. [euxis](https://github.com/sebastienrousseau/euxis) is a C++23, AGPL-licensed scanner that runs three independent LLM verifiers over every finding from its code-property-graph + taint + reachability engine. A Condorcet-style quorum aggregates the votes, attaches the per-verifier verdict to each `Finding::ensemble_votes` field, and emits the result as an Ed25519-signed in-toto + SLSA + DSSE bundle in the Sigstore Bundle layout. The result is SAST re-cast as an auditable, low-false-positive, agent-accessible code-review control plane.
 
 ## Key takeaways
 
@@ -134,7 +136,7 @@ The 2025 [CodeX-Verify paper](https://arxiv.org/abs/2511.16708) (Schmidt et al.,
 
 The insight is Condorcet's 1785 jury theorem applied to model ensembles: when individual voters are better than chance and their errors are *uncorrelated*, majority vote converges on truth as you add voters. Anthropic, OpenAI, and Google models have different training mixtures, different RLHF pipelines, and different system-prompt biases. They make different mistakes on the same ambiguous code. That uncorrelated-error property is what makes the ensemble work.
 
-[euxis](https://github.com/sebastienrousseau/euxis) is the open-source C++23 implementation of this pattern. `libs/ensemble` runs three real HTTP verifiers (`ClaudeVerifier`, `OpenAIVerifier`, `GeminiVerifier`), aggregates the votes, attaches them to each `Finding`, and emits the result in a Sigstore-signed evidence bundle.
+[euxis](https://github.com/sebastienrousseau/euxis) is the open-source C++23 implementation of this pattern. `libs/ensemble` runs three real HTTP verifiers (`ClaudeVerifier`, `OpenAIVerifier`, `GeminiVerifier`), aggregates the votes, attaches them to each `Finding`, and emits the result in an Ed25519-signed evidence bundle.
 
 ## 02. The euxis 2026 Architecture Lens
 
@@ -148,7 +150,7 @@ The euxis ensemble runner operates as a quorum-driven, evidence-pack-emitting ve
 | **Verifier layer** | Three independent HTTP verifiers (Anthropic Claude, OpenAI, Google Gemini) plus a deterministic mock for CI smoke tests | Conditional independence is the Condorcet pre-condition. Different families → uncorrelated errors → quorum converges on truth. | One-model verifiers reproduce their own biases; a quorum of similar models collapses to a single biased verdict. |
 | **Quorum layer** | Configurable `quorum` integer + `require_unanimous` boolean; default `quorum=2` of 3 (majority vote) | Tuning lets the team match severity threshold to risk appetite. Unanimous quorum for `Verified`; majority for `Probable`. | A too-low threshold lets false positives through; a too-high threshold creates false negatives that bypass review. |
 | **Confidence layer** | Four bands: `Verified`, `Probable`, `Possible`, `Unknown` — attached to every `Finding::confidence` field | CI scripts branch on the band; SOC 2 audit logs record the band; the human reviewer sees the per-verifier rationale. | Single-band verdicts hide disagreement; binary verdicts force the team to either over-trust or fully ignore the engine. |
-| **Evidence layer** | Sigstore Bundle v0.3 wrapping an in-toto Statement v1, DSSE-signed with Ed25519, bundling SARIF + SBOM + VEX | The bundle is verifiable offline by any sigstore-compatible tool; gives regulators tamper-proof receipts of the audit run. | Unsigned evidence is rejected under DORA Article 5 / EU CRA; downstream consumers can't verify without it. |
+| **Evidence layer** | Sigstore Bundle v0.3 wrapping an in-toto Statement v1, DSSE-signed with Ed25519, bundling SARIF + SBOM + VEX | The bundle is verifiable offline with `euxis verify --key` (Sigstore keyless signing planned); gives regulators tamper-proof receipts of the audit run. | Unsigned evidence is rejected under DORA Article 5 / EU CRA; downstream consumers can't verify without it. |
 
 ## 03. Key SAST and Configuration Security Signals
 
@@ -162,7 +164,7 @@ Senior security and engineering leaders must monitor specific, quantifiable metr
 | **Quorum threshold** | Configurable per repo; default `quorum=2` of 3 with `require_unanimous=false` | NIST CSF 2.0 (DE.AE-04) | `EnsembleConfig::{quorum, require_unanimous}` |
 | **False-positive reduction** | Triage backlog reduction ≥ 30% vs single-model verifier on SastBench | Return on Resilience (RoR) | CodeX-Verify benchmark wired into `libs/bench/src/ensemble_bench.cpp` |
 | **Audit trail** | Per-verifier vote + rationale attached to every Finding, persisted in the evidence bundle | SR 11-7 (model risk management) | `Finding::ensemble_votes` array; bundled into Sigstore evidence pack |
-| **Evidence chain** | Every scan output is DSSE-signed + SLSA-attested + Rekor-logged | DORA Article 5 (board accountability) | `libs/attest` emits in-toto Statement → DSSE Envelope → Sigstore Bundle |
+| **Evidence chain** | Every evidence pack is DSSE-signed + SLSA-attested (Rekor logging planned) | DORA Article 5 (board accountability) | `libs/attest` emits in-toto Statement → DSSE Envelope → Sigstore Bundle |
 
 ## 04. The Fallacy of Single-LLM Verification
 
@@ -178,7 +180,7 @@ The Condorcet quorum solves both. Three different model families make *different
 
 To prevent malicious or hallucinated findings from reaching the production triage queue, the engineering organisation must implement a strictly bounded, quorum-validated verifier pipeline.
 
-The operational flow below shows how euxis ingests a raw Finding from its engine, runs each finding through three independent verifiers in parallel, aggregates the votes via a configurable quorum, attaches the result to the Finding, and emits a Sigstore-signed evidence bundle.
+The operational flow below shows how euxis ingests a raw Finding from its engine, runs each finding through three independent verifiers in parallel, aggregates the votes via a configurable quorum, attaches the result to the Finding, and emits an Ed25519-signed evidence bundle.
 
 ```mermaid
 graph TD
@@ -216,7 +218,7 @@ Code-review accuracy and software-supply-chain integrity are critical boardroom 
 
 - **DORA Article 5 (board accountability).** Dictates that the board bears ultimate, non-delegable responsibility for managing the institution's ICT risk. Because SAST verdicts gate cloud-native payment switches and trading-system upgrades, boards must verify that the verifier topology is independent, auditable, and reproducible to satisfy regulatory audits. ([Regulation (EU) 2022/2554](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32022R2554))
 - **SR 11-7 (Federal Reserve guidance on model risk management).** Requires that AI/ML models — including LLM verifiers — be subject to independent validation, ongoing monitoring, and documented governance. A multi-LLM ensemble naturally satisfies the *independent challenger model* requirement of SR 11-7 §V.B because each verifier acts as a challenger to the others' verdicts. ([SR 11-7 guidance](https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm))
-- **Mitigation of operational-risk capital charges (Basel III).** Code-defect-induced outages directly inflate operational-risk capital charges under Basel III, tying up balance-sheet capital. Standardising the enterprise verifier stack on a Sigstore-signed, quorum-validated framework like euxis minimises this risk, preserving capital and protecting customer trust. ([Basel III standards](https://www.bis.org/bcbs/publ/d424.htm))
+- **Mitigation of operational-risk capital charges (Basel III).** Code-defect-induced outages directly inflate operational-risk capital charges under Basel III, tying up balance-sheet capital. Standardising the enterprise verifier stack on a signed, quorum-validated framework like euxis minimises this risk, preserving capital and protecting customer trust. ([Basel III standards](https://www.bis.org/bcbs/publ/d424.htm))
 
 ## 07. What This Means by Bank Type
 
@@ -226,7 +228,7 @@ G-SIBs manage hundreds of millions of lines of code across thousands of microser
 
 ### Transaction and corporate banks
 
-Transaction banks operate sensitive payment gateways and wholesale clearing infrastructures where a single false-negative SAST verdict can map to a real breach. Integrating euxis guarantees that the verifier topology is independent (three model families, not one), the verdict is reproducible (the per-verifier vote is persisted), and the evidence chain is Sigstore-signed end-to-end — a control that maps cleanly to DORA Article 6 and [PCI DSS v4.0](https://www.pcisecuritystandards.org/document_library/) section 6.
+Transaction banks operate sensitive payment gateways and wholesale clearing infrastructures where a single false-negative SAST verdict can map to a real breach. Integrating euxis guarantees that the verifier topology is independent (three model families, not one), the verdict is reproducible (the per-verifier vote is persisted), and the evidence chain is signed end to end (Ed25519 today, Sigstore keyless planned): a control that maps cleanly to DORA Article 6 and [PCI DSS v4.0](https://www.pcisecuritystandards.org/document_library/) section 6.
 
 ### Regional and smaller banks
 
@@ -241,12 +243,12 @@ To secure the SAST verifier estate and produce audit-grade code-review evidence,
 1. **Audit the current verifier topology.** If a single LLM is gating findings, run an A/B against two additional model families on the existing finding set. A disagreement rate above ~15% indicates correlated-error blind spots.
 2. **Mandate independent challenger models.** Per SR 11-7, every primary verifier should be challenged by at least one model from a different vendor family. The euxis defaults (Claude + OpenAI + Gemini) satisfy this out of the box.
 3. **Tune the quorum threshold to risk appetite.** `quorum=2` of 3 is the Condorcet sweet spot; `require_unanimous=true` raises the bar for `Verified` at the cost of more `Probable` verdicts. Match the threshold to the regulatory bar (PCI DSS for payment switches, BCBS 239 for risk-aggregation reports, DORA for everything else).
-4. **Secure the evidence chain.** Sign every scan output with Sigstore keyless OIDC and attach a SLSA build-provenance attestation. The euxis `libs/attest` module emits this end-to-end; auditors verify the chain offline with any sigstore-compatible tool. ([SLSA framework](https://slsa.dev/))
+4. **Secure the evidence chain.** Sign every scan output with Sigstore keyless OIDC and attach a SLSA build-provenance attestation. The euxis `libs/attest` module emits the in-toto and SLSA layers signed with Ed25519 today, verified offline with `euxis verify --key`; keyless Sigstore signing is planned. ([SLSA framework](https://slsa.dev/))
 
 ## 09. Frequently Asked Questions
 
 **What is euxis and why does it use a multi-LLM ensemble?**
-euxis is an open-source, AGPL-licensed, pure-C++23 SAST scanner. It runs every finding through three independent LLM verifiers (Anthropic Claude, OpenAI, Google Gemini), aggregates the votes via a configurable Condorcet quorum, and emits a Sigstore-signed evidence pack. The ensemble shape satisfies the *conditional independence* precondition of Condorcet's jury theorem — uncorrelated errors converge on truth as voter counts increase. The [CodeX-Verify paper](https://arxiv.org/abs/2511.16708) demonstrates a **+39.7 percentage-point** accuracy improvement over the best single-model approach on the SastBench triage benchmark.
+euxis is an open-source, AGPL-licensed, pure-C++23 SAST scanner. It runs every finding through three independent LLM verifiers (Anthropic Claude, OpenAI, Google Gemini), aggregates the votes via a configurable Condorcet quorum, and emits an Ed25519-signed evidence pack. The ensemble shape satisfies the *conditional independence* precondition of Condorcet's jury theorem — uncorrelated errors converge on truth as voter counts increase. The [CodeX-Verify paper](https://arxiv.org/abs/2511.16708) demonstrates a **+39.7 percentage-point** accuracy improvement over the best single-model approach on the SastBench triage benchmark.
 
 **Why is verifier independence important?**
 Errors from a single LLM are correlated — ask the same model twice, get the same answer, including when wrong. Three different vendor families have different training mixtures, different RLHF pipelines, and different system-prompt biases. They make *different* mistakes on the same ambiguous code. That uncorrelated-error property is what makes the quorum converge on truth. Two verifiers from the same family collapses to a single biased verdict — the worst of both worlds.
@@ -255,7 +257,7 @@ Errors from a single LLM are correlated — ask the same model twice, get the sa
 euxis classifies every finding into one of four bands: `Verified` (quorum + unanimity), `Probable` (quorum with at least one dissent), `Possible` (below quorum but at least one true-positive vote), or `Unknown` (zero true-positive votes). CI scripts branch on the band: block merges on `Verified` only, warn on `Probable`, log `Possible`/`Unknown` to a backlog. The classical false-positive problem evaporates because the loud `Verified` band is genuinely smaller and more accurate than the raw scan output.
 
 **How does euxis map to DORA, SR 11-7, and Basel III?**
-DORA Article 5 puts ICT-risk accountability on the board; SR 11-7 demands independent challenger models for any AI used in risk decisions; Basel III taxes operational-risk capital from code-defect-induced outages. euxis supplies the independent challenger topology (three model families) those regulations require, plus the Sigstore-signed evidence chain that turns the verdict into an auditable receipt — making the regulatory mapping straightforward and the operational-risk capital charge smaller.
+DORA Article 5 puts ICT-risk accountability on the board; SR 11-7 demands independent challenger models for any AI used in risk decisions; Basel III taxes operational-risk capital from code-defect-induced outages. euxis supplies the independent challenger topology (three model families) those regulations require, plus the signed evidence chain that turns the verdict into an auditable receipt — making the regulatory mapping straightforward and the operational-risk capital charge smaller.
 
 **What does the per-scan LLM bill look like in production?**
 A sample repo with 1,200 raw findings → 180 survive the deterministic pre-screen → 180 × 3 verifiers = 540 LLM calls × ~$0.001 per call ≈ **$0.50 per scan**. Fanning out from the raw findings without the pre-screen would cost ~$20 per scan — order-of-magnitude difference. The euxis architecture (deterministic verifier + reachability pruning + LLM quorum) is explicitly designed to keep costs bounded while preserving the +39.7pp accuracy improvement.

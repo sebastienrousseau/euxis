@@ -4,10 +4,15 @@
 #     - remote: 'https://raw.githubusercontent.com/sebastienrousseau/euxis/main/templates/gitlab-ci/.gitlab-ci.euxis.yml'
 #
 # Variables you can override at the project level:
-#   EUXIS_VERSION (default: latest)
+#   EUXIS_VERSION (default: latest)  or a release tag such as v0.0.20
 #   EUXIS_MODE    (default: check)   triage | check | review | forensic
 #   EUXIS_TARGET  (default: .)
-#   EUXIS_FAIL_ON (default: high)    critical | high | medium | low | none
+#   EUXIS_FAIL_ON (default: high)    critical | high | medium | low | info | none
+#
+# The job downloads the static Linux binary from the GitHub release and
+# checks its SHA-256 (the release image is FROM scratch, with no shell
+# for a GitLab script). Exit codes follow docs/reference/exit-codes.md;
+# exit 2 (advisory) is allowed to fail.
 
 variables:
   EUXIS_VERSION: "latest"
@@ -17,16 +22,40 @@ variables:
 
 euxis_audit:
   stage: test
-  image:
-    name: ghcr.io/sebastienrousseau/euxis:${EUXIS_VERSION}
-    entrypoint: [""]
+  image: alpine:3.22
   script:
-    - /euxis "$EUXIS_MODE" "$EUXIS_TARGET"
-        --sarif euxis-results.sarif
-        --sbom  euxis-sbom.cdx.json
-        --gitlab-codequality gl-sast-report.json
-        --evidence euxis-evidence.tar.gz
+    - |
+      set -eu
+      case "$(uname -m)" in
+        x86_64)  arch=amd64 ;;
+        aarch64) arch=arm64 ;;
+        *) echo "euxis: unsupported architecture $(uname -m)"; exit 1 ;;
+      esac
+      tag="$EUXIS_VERSION"
+      if [ "$tag" = latest ]; then
+        tag=$(wget -qO- https://api.github.com/repos/sebastienrousseau/euxis/releases/latest |
+              sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
+      fi
+      archive="euxis-${tag}-linux-${arch}.tar.gz"
+      base="https://github.com/sebastienrousseau/euxis/releases/download/${tag}"
+      # Outside the workspace, so the archive's share/ is not scanned.
+      dir=$(mktemp -d)
+      wget -q -P "$dir" "${base}/${archive}"
+      wget -q -P "$dir" "${base}/${archive}.sha256"
+      (cd "$dir" && sha256sum -c "${archive}.sha256" && tar -xzf "$archive")
+      euxis="$dir/euxis-${tag}-linux-${arch}"
+      case "$EUXIS_MODE" in
+        forensic) set -- review --forensic ;;
+        triage|check|review) set -- "$EUXIS_MODE" ;;
+        *) echo "euxis: EUXIS_MODE must be triage, check, review or forensic"; exit 64 ;;
+      esac
+      "$euxis" "$@" "$EUXIS_TARGET" \
+        --sarif euxis-results.sarif \
+        --sbom euxis-sbom.cdx.json \
+        --evidence euxis-evidence.tar.gz \
         --fail-on "$EUXIS_FAIL_ON"
+  allow_failure:
+    exit_codes: [2]
   artifacts:
     name: "euxis-evidence-$CI_PIPELINE_ID"
     when: always
@@ -36,7 +65,6 @@ euxis_audit:
       - euxis-results.sarif
       - euxis-sbom.cdx.json
     reports:
-      sast: gl-sast-report.json
       cyclonedx: euxis-sbom.cdx.json
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

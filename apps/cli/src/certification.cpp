@@ -42,57 +42,7 @@ auto read_file_content(const fs::path& path) -> std::string {
 //  HARD GATES (4 by default, commit_signing conditional)
 // =====================================================================
 
-auto gate_commit_signing(const fs::path& target, int window, const std::string& since_ref,
-                         bool strict) -> GateResult {
-    GateResult g;
-    g.name = "commit_signing";
-    g.blocking = strict;  // only blocking in strict mode
-
-    std::vector<std::string> git_args = {"-C", target.string(), "log"};
-    if (!since_ref.empty()) {
-        git_args.push_back(since_ref + "..HEAD");
-    }
-    git_args.push_back("--format=%H %G?");
-    git_args.push_back("-n");
-    git_args.push_back(std::to_string(window));
-
-    auto proc = Process::run("git", git_args, 15);
-    if (!proc.success()) {
-        g.status = "fail";
-        g.detail = "Could not read git log";
-        g.data = {{"window", window}, {"signed", 0}, {"unsigned", 0}, {"status", "error"}};
-        return g;
-    }
-
-    int signed_count = 0, unsigned_count = 0;
-    std::istringstream ss(proc.stdout_output);
-    std::string line;
-    while (std::getline(ss, line)) {
-        if (line.size() < 3) continue;
-        char sig = line.back();
-        if (sig == 'G' || sig == 'U') ++signed_count;
-        else ++unsigned_count;
-    }
-
-    int total = signed_count + unsigned_count;
-    if (total == 0) {
-        g.status = "partial";
-        g.detail = "No commits in scope";
-    } else if (unsigned_count == 0) {
-        g.status = "pass";
-        g.detail = std::to_string(signed_count) + "/" + std::to_string(total) + " signed";
-    } else if (signed_count > 0) {
-        g.status = "partial";
-        g.detail = std::to_string(signed_count) + "/" + std::to_string(total) + " signed";
-    } else {
-        g.status = "fail";
-        g.detail = "0/" + std::to_string(total) + " signed";
-    }
-
-    g.data = {{"window", window}, {"signed", signed_count},
-              {"unsigned", unsigned_count}, {"status", g.status}};
-    return g;
-}
+// gate_commit_signing lives in certification_commits.cpp.
 
 auto gate_unit_test_health(const fs::path& target) -> GateResult {
     GateResult g;

@@ -1,0 +1,7 @@
+{#- Furo escapes `copyright`, so the author link cannot go through conf.py:
+    keep furo's footer and append the linked copyright line on every page. -#}
+{% extends "!page.html" %}
+{% block footer %}
+{{ super() }}
+<div class="copyright">&#169; {{ copyright_year }} <a href="https://sebastienrousseau.com/" rel="author">Sebastien Rousseau</a></div>
+{% endblock footer %}

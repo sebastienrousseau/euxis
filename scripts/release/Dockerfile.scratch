@@ -6,6 +6,8 @@
 #
 # The image carries:
 #   /euxis          — the statically-linked CLI binary
+#   /share/euxis/data — playbooks and agents, copied to $HOME/.euxis/data
+#                     on first run
 #   /etc/ssl/certs  — bundled CA roots (for Sigstore + OSV.dev fetches)
 #
 # It does NOT carry a shell. CI users that need `sh` should pull
@@ -19,4 +21,5 @@ FROM scratch
 ARG TARGETPLATFORM
 COPY --from=certs /etc/ssl/certs /etc/ssl/certs
 COPY ctx/${TARGETPLATFORM}/euxis /euxis
+COPY ctx/${TARGETPLATFORM}/share /share
 ENTRYPOINT ["/euxis"]

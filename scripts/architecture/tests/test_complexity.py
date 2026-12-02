@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-only
 """Unit tests for the complexity ratchet (check_complexity.py).
 
 The comparison logic is tested directly; the end-to-end tests run the
