@@ -98,6 +98,42 @@ jobs:
   # ON so the death tests in libs/runtime/tests/test_contracts.cpp stay
   # honest. Single OS to keep CI cost bounded; the contract logic is
   # platform-agnostic so a 1-OS variant catches regressions reliably.
+  # The skill sandbox (audit S5): run skills in a real nsjail and fail
+  # when a sandbox test skips, so "no nsjail" never passes as a green
+  # sandbox. The fail-closed test needs nsjail absent and runs in build.
+  sandbox:
+    name: sandbox (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install dependencies and nsjail
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 gcc-14 libsodium-dev nlohmann-json3-dev \
+            libspdlog-dev libfmt-dev libgtest-dev libsqlite3-dev pkg-config nsjail python3
+          nsjail --help > /dev/null 2>&1 || { echo "::error::nsjail is not usable"; exit 1; }
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build the bridge tests
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          cmake -B build/cmake-build -S . -DCMAKE_BUILD_TYPE=Release \
+            -DEUXIS_COVERAGE=OFF -DEUXIS_DISABLE_SANITIZERS=ON
+          cmake --build build/cmake-build --parallel --target euxis-bridge-cpp_tests
+      - name: Run skills in nsjail (a skip fails)
+        run: |
+          set -o pipefail
+          ./build/cmake-build/libs/bridge/euxis-bridge-cpp_tests \
+            --gtest_filter='Sandbox*:-SandboxDirect.PolicyWithoutNsjailFailsClosed' 2>&1 | tee sandbox.log
+          if grep -q '^\[  SKIPPED \]' sandbox.log; then
+            echo "::error::a sandbox test was skipped"
+            exit 1
+          fi
+
   build-contracts-pilot:
     name: contracts pilot (ubuntu-24.04)
     runs-on: ubuntu-24.04

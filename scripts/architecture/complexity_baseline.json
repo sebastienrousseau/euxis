@@ -1454,23 +1454,17 @@
       "halstead_difficulty": 39.03,
       "length": 44
     },
-    "libs/bridge/src/executor.cpp::euxis::bridge::SkillExecutor::spawn_sandboxed( const std :: filesystem :: path & entrypoint , const std :: vector<std::string> & env)": {
-      "ccn": 12,
-      "cognitive": 10,
-      "halstead_difficulty": 30.66,
-      "length": 55
-    },
     "libs/bridge/src/executor.cpp::euxis::bridge::safe_spawn( const std :: vector<std::string> & argv , const std :: vector<std::string> & env_vars , int timeout_seconds = 60)": {
-      "ccn": 16,
-      "cognitive": 25,
-      "halstead_difficulty": 44.68,
-      "length": 96
+      "ccn": 13,
+      "cognitive": 16,
+      "halstead_difficulty": 43.24,
+      "length": 89
     },
     "libs/bridge/src/executor.cpp::euxis::bridge::safe_spawn_posix( const std :: vector<std::string> & argv , const std :: vector<std::string> & env_vars , int timeout_seconds = 60)": {
-      "ccn": 16,
-      "cognitive": 19,
-      "halstead_difficulty": 47.28,
-      "length": 96
+      "ccn": 12,
+      "cognitive": 14,
+      "halstead_difficulty": 44.7,
+      "length": 89
     },
     "libs/bridge/src/importer.cpp::euxis::bridge::ClawHubImporter::import_skill( const std :: filesystem :: path & skill_dir)": {
       "ccn": 10,

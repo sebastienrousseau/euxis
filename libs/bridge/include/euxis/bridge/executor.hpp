@@ -34,9 +34,9 @@ public:
 private:
     std::optional<SkillExecutionPolicy> policy_;
 
-    auto spawn_sandboxed(const std::filesystem::path& entrypoint,
-                         const std::vector<std::string>& env) -> std::expected<ExecutionResult, std::string>;
-    
+    auto spawn_sandboxed(const BridgedSkill& skill, const std::vector<std::string>& env)
+        -> std::expected<ExecutionResult, std::string>;
+
     auto spawn_direct(const std::filesystem::path& entrypoint,
                       const std::vector<std::string>& env) -> std::expected<ExecutionResult, std::string>;
 

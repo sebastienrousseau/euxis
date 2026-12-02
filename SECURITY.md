@@ -64,9 +64,10 @@ These are open and tracked in `docs/audits/2026-11-23-audit-and-roadmap.md`;
 a report that only restates one is not needed, but a new way to exploit
 one is welcome.
 
-- Skills run directly, outside any sandbox, when nsjail is not installed,
-  even if a sandbox policy is set. Under nsjail, a `deny_all` network
-  policy still leaves the host network reachable.
+- Skills without a sandbox policy run directly, as the user, with an
+  allowlisted environment; a skill with a policy runs only under nsjail
+  (Linux) and is refused when nsjail is missing. There is no sandbox on
+  macOS.
 - The gateway speaks plain HTTP and WebSocket, with no rate limit or
   connection cap. It binds `127.0.0.1` and requires a token by default;
   to expose it, put a TLS-terminating, rate-limiting proxy in front.
