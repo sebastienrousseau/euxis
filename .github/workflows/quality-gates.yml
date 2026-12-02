@@ -209,7 +209,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install the pinned toolchain
-        run: pip install -r docs/requirements.txt
+        run: pip install --require-hashes -r docs/requirements.txt
       - name: Relative links resolve
         run: python3 scripts/architecture/check_doc_links.py
       - name: Build documentation

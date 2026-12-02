@@ -122,7 +122,7 @@ over its ceiling, or when a listed one has been fixed but is still
 listed. After bringing code under the ceilings, record it with:
 
 ```bash
-python3 -m pip install lizard==1.26.1
+python3 -m pip install --require-hashes -r .github/requirements/lizard.txt
 python3 scripts/architecture/check_complexity.py --update
 ```
 

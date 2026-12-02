@@ -1,0 +1,2 @@
+# lizard: the complexity ratchet (scripts/architecture/check_complexity.py).
+lizard==1.26.1

@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install lizard (complexity ratchet end-to-end test)
-        run: python3 -m pip install --quiet lizard==1.26.1
+        run: python3 -m pip install --quiet --require-hashes -r .github/requirements/lizard.txt
       - name: Run gate unittests
         run: python3 -m unittest discover -s scripts/architecture/tests -v
 
@@ -50,7 +50,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install lizard
-        run: python3 -m pip install --quiet lizard==1.26.1
+        run: python3 -m pip install --quiet --require-hashes -r .github/requirements/lizard.txt
       # Per function: cyclomatic 10, cognitive 15, Halstead difficulty 30,
       # 60 lines; per file 500 lines. Existing offenders are listed in
       # scripts/architecture/complexity_baseline.json; nothing new may
