@@ -4,13 +4,18 @@
 ///        prompt starting with '-' is never a flag, the tools are
 ///        read-only, and the environment is cut to an allowlist.
 
+#include "euxis/cli/process.hpp"
 #include "euxis/cli/provider_cli.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 namespace euxis::cli {
@@ -88,7 +93,9 @@ class MinimalEnvironment : public ::testing::Test {
 };
 
 TEST_F(MinimalEnvironment, RemovesEverythingButTheAllowlistAndKeep) {
-    const auto inv = with_minimal_environment({"claude", {"-p", "--", "x"}}, {"OPENAI_API_KEY"});
+    const auto inv =
+        with_minimal_environment({"claude", {"-p", "--", "x"}}, {"OPENAI_API_KEY"}, "/scratch");
+    EXPECT_TRUE(has(inv, "TMPDIR=/scratch"));
     EXPECT_EQ(inv.binary, "env");
     EXPECT_TRUE(has_pair(inv, "-u", "EUXIS_TEST_CANARY_SECRET"));
     EXPECT_FALSE(has_pair(inv, "-u", "PATH"));
@@ -101,6 +108,64 @@ TEST_F(MinimalEnvironment, RemovesEverythingButTheAllowlistAndKeep) {
               (std::vector<std::string>{"claude", "-p", "--", "x"}));
     EXPECT_FALSE(has(inv, "leak"));
     EXPECT_FALSE(has(inv, "sk-forwarded"));
+}
+
+// Only claude reads the repository; every other CLI sees the prompt only.
+TEST(ProviderCli, OnlyClaudeReadsTheRepository) {
+    EXPECT_TRUE(reads_repository("claude"));
+    for (const char* other : {"gemini", "opencode", "aider", "sgpt", "kiro"})
+        EXPECT_FALSE(reads_repository(other)) << other;
+}
+
+TEST(ScratchDirTest, IsCreatedEmptyAndRemovedWithItsContents) {
+    std::string path;
+    {
+        const ScratchDir scratch;
+        path = scratch.path();
+        ASSERT_FALSE(path.empty());
+        ASSERT_TRUE(std::filesystem::is_empty(path));
+        std::ofstream{std::filesystem::path{path} / "left-behind"} << "x";
+    }
+    EXPECT_FALSE(std::filesystem::exists(path));
+}
+
+// A stub CLI that writes into its working directory and records where
+// it ran: run through run_in() and with_minimal_environment(), nothing
+// lands in the repository and everything goes with the scratch dir.
+TEST(ProviderCliRun, LeavesNothingInTheRepository) {
+    namespace fs = std::filesystem;
+    const auto root =
+        fs::temp_directory_path() / ("euxis_provider_run_" + std::to_string(::getpid()));
+    fs::remove_all(root);
+    fs::create_directories(root / "repo");
+    const auto stub = root / "stub-cli";
+    std::ofstream{stub} << "#!/bin/sh\necho leftover > leftover.txt\n"
+                        << "{ pwd; echo \"$TMPDIR\"; } > '" << (root / "record").string() << "'\n";
+    fs::permissions(stub, fs::perms::owner_all);
+
+    const auto old_cwd = fs::current_path();
+    fs::current_path(root / "repo");
+    std::string scratch_path;
+    {
+        const ScratchDir scratch;
+        scratch_path = scratch.path();
+        auto inv = with_minimal_environment({stub.string(), {"--", "-prompt"}}, {}, scratch.path());
+        inv = run_in(inv, scratch.path());
+        const auto result = Process::run(inv.binary, inv.args, 10);
+        EXPECT_EQ(result.exit_code, 0) << result.stderr_output;
+    }
+    fs::current_path(old_cwd);
+
+    std::ifstream in{root / "record"};
+    std::string ran_in, tmpdir;
+    std::getline(in, ran_in);
+    std::getline(in, tmpdir);
+    EXPECT_EQ(fs::path{ran_in}, fs::canonical(fs::path{scratch_path}.parent_path()) /
+                                    fs::path{scratch_path}.filename());
+    EXPECT_EQ(tmpdir, scratch_path);
+    EXPECT_FALSE(fs::exists(root / "repo" / "leftover.txt"));
+    EXPECT_FALSE(fs::exists(scratch_path));
+    fs::remove_all(root);
 }
 
 }  // namespace

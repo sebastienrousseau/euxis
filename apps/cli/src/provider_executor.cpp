@@ -197,8 +197,14 @@ auto ProviderExecutor::execute_via_cli(const std::string& provider,
     if (!invocation) {
         return {false, "", "No CLI bridge implemented for " + provider, 1, 0.0, {}};
     }
+    // Removed when this call returns, with whatever the CLI wrote there.
+    const ScratchDir scratch;
+    if (scratch.path().empty()) {
+        return {false, "", "Cannot create a scratch directory for " + provider, 1, 0.0, {}};
+    }
     const auto env_vars = forwarded_api_keys();
-    invocation = with_minimal_environment(*invocation, {"OPENAI_API_KEY", "GEMINI_API_KEY"});
+    invocation =
+        isolated(provider, *invocation, {"OPENAI_API_KEY", "GEMINI_API_KEY"}, scratch.path());
 
     // We pivot back to direct argument passing for CLIs that don't support stdin pipes correctly.
     ProcessResult result = on_chunk

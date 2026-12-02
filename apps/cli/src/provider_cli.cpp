@@ -3,7 +3,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <filesystem>
 #include <string_view>
+#include <system_error>
 
 extern char** environ;  // POSIX; no standard header declares it on every platform
 
@@ -45,6 +48,20 @@ auto allowed(std::string_view name, const std::vector<std::string>& keep) -> boo
            name.starts_with("MISE_") || std::ranges::find(keep, name) != keep.end();
 }
 
+// "-u NAME" for every variable of the current environment not allowed.
+auto unset_arguments(const std::vector<std::string>& keep) -> std::vector<std::string> {
+    std::vector<std::string> args;
+    for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
+        const std::string_view var{*entry};
+        const auto name = var.substr(0, var.find('='));
+        if (!allowed(name, keep)) {
+            args.emplace_back("-u");
+            args.emplace_back(name);
+        }
+    }
+    return args;
+}
+
 }  // namespace
 
 // euxis never authenticates to Anthropic itself: the claude provider runs the
@@ -78,20 +95,46 @@ auto cli_invocation(const std::string& provider, const std::string& prompt)
     return std::nullopt;
 }
 
-auto with_minimal_environment(const CliInvocation& invocation, const std::vector<std::string>& keep)
-    -> CliInvocation {
-    CliInvocation wrapped{"env", {}};
-    for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
-        const std::string_view var{*entry};
-        const auto name = var.substr(0, var.find('='));
-        if (!allowed(name, keep)) {
-            wrapped.args.emplace_back("-u");
-            wrapped.args.emplace_back(name);
-        }
-    }
+auto with_minimal_environment(const CliInvocation& invocation, const std::vector<std::string>& keep,
+                              const std::string& scratch) -> CliInvocation {
+    CliInvocation wrapped{"env", unset_arguments(keep)};
+    wrapped.args.push_back("TMPDIR=" + scratch);
     wrapped.args.push_back(invocation.binary);
     wrapped.args.insert(wrapped.args.end(), invocation.args.begin(), invocation.args.end());
     return wrapped;
+}
+
+auto run_in(const CliInvocation& invocation, const std::string& dir) -> CliInvocation {
+    // $1 is the directory, the rest is the command: no value is shell code.
+    CliInvocation wrapped{
+        "/bin/sh",
+        {"-c", R"(cd -- "$1" && shift && exec "$@")", "euxis-provider", dir, invocation.binary}};
+    wrapped.args.insert(wrapped.args.end(), invocation.args.begin(), invocation.args.end());
+    return wrapped;
+}
+
+auto reads_repository(const std::string& provider) -> bool {
+    return provider == "claude";
+}
+
+auto isolated(const std::string& provider, const CliInvocation& invocation,
+              const std::vector<std::string>& keep, const std::string& scratch) -> CliInvocation {
+    auto wrapped = with_minimal_environment(invocation, keep, scratch);
+    return reads_repository(provider) ? wrapped : run_in(wrapped, scratch);
+}
+
+ScratchDir::ScratchDir() {
+    std::error_code ec;
+    auto pattern = (std::filesystem::temp_directory_path(ec) / "euxis-provider-XXXXXX").string();
+    if (!ec && ::mkdtemp(pattern.data()) != nullptr)
+        path_ = pattern;
+}
+
+ScratchDir::~ScratchDir() {
+    if (path_.empty())
+        return;
+    std::error_code ec;
+    std::filesystem::remove_all(path_, ec);
 }
 
 }  // namespace euxis::cli
