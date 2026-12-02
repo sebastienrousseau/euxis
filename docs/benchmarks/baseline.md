@@ -7,8 +7,8 @@ can be diffed mechanically.
 
 ## v0.1.0-beta (target, not yet measured)
 
-The numbers below are the **targets** from the [v0.0.3 implementation
-plan §10](../../../Drop/euxis-ip.md). They will be replaced with the
+The numbers below are the **targets** from the v0.0.3 implementation
+plan §10 (an internal document). They will be replaced with the
 measured values on the v0.1.0-beta CI run.
 
 | Benchmark | Target (`real_time`) | Floor | Notes |

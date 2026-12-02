@@ -233,4 +233,4 @@ euxis cortex recall "authentication" 5
 euxis cortex recall "CONTRAINDICATION" --type procedural
 ```
 
-**See Also**: [Agents](agents.md) for memory integration patterns, [Protocol](../CONSTITUTION.md) for mandatory memory discipline.
+**See Also**: [Agents](agents.md) for memory integration patterns, [Protocol](../../policies/CONSTITUTION.md) for mandatory memory discipline.

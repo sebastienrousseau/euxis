@@ -285,7 +285,7 @@ Euxis routes tasks to the optimal AI provider based on semantic classification.
 | Surgical edits | Aider | Claude, Ollama |
 | Terminal automation | Kiro | ShellGPT, Claude |
 
-Configuration: [`data/config/provider_strategy.json`](../../config/provider_strategy.json).
+Configuration: [`data/config/provider_strategy.json`](../../data/config/provider_strategy.json).
 
 Override per task class with environment variables:
 - `EUXIS_DEFAULT_RESEARCH_PROVIDER`

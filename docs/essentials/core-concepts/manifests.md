@@ -211,4 +211,4 @@ cat ${TMPDIR:-/tmp}/euxis_dispatch_*/agent-name_*.log
 3. **Keep tasks focused**: One clear objective per dispatch
 4. **Test with dry-run**: Preview before executing
 
-**See Also**: [Squads](squads.md), [Playbooks](playbooks.md), [CLI Reference](../reference/cli-reference.md#euxis-dispatch)
+**See Also**: [Squads](squads.md), [Playbooks](playbooks.md), [CLI Reference](../../reference/cli-reference.md#euxis-dispatch)

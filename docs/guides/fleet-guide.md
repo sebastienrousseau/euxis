@@ -93,7 +93,7 @@ These agents have deep expertise in specialized domains. Activate them only when
 | `conduit` | Optimizes real-time audio pipelines. Manages latency budgets, implements DSP algorithms, builds voice processing chains that work under strict timing constraints. | "Reduce audio latency" or "Implement noise cancellation" |
 | `custodian` | Publishes Rust crates correctly. Manages MSRV policies, writes idiomatic Rust docs, ensures crate ecosystem best practices and semver compliance. | "Prepare crate for publishing" or "Review Rust API design" |
 
-**For the authoritative agent registry, governance rules, and authority model, see [CONSTITUTION.md](../CONSTITUTION.md).**
+**For the authoritative agent registry, governance rules, and authority model, see [CONSTITUTION.md](../policies/CONSTITUTION.md).**
 
 ---
 
