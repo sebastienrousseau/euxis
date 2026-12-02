@@ -16,8 +16,9 @@ from datetime import datetime
 # -- Project information -----------------------------------------------------
 
 project = "Euxis"
-copyright = f"{datetime.now().year}, Euxis Fleet"
-author = "Euxis Fleet"
+_year = datetime.now().year
+copyright = f"{_year} Sebastien Rousseau"
+author = "Sebastien Rousseau"
 # The version is set once, in CMakeLists.txt's project(euxis VERSION ...).
 _cmake = (Path(__file__).resolve().parents[1] / "CMakeLists.txt").read_text(encoding="utf-8")
 version = re.search(r"project\(euxis VERSION (\S+)", _cmake).group(1)
@@ -83,6 +84,10 @@ templates_path = ["_templates"]
 html_theme = "furo"
 html_title = "Euxis Documentation"
 html_static_path = ["_static"]
+# _templates/page.html renders the linked "© <year> Sebastien Rousseau"
+# footer line; furo escapes `copyright`, so its own line is turned off.
+html_show_copyright = False
+html_context = {"copyright_year": _year}
 
 # Theme options
 html_theme_options = {
