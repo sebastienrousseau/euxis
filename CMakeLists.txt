@@ -255,6 +255,16 @@ FetchContent_MakeAvailable(httplib)
 if(NOT TARGET httplib::httplib)
     add_library(httplib::httplib ALIAS httplib)
 endif()
+# httplib's tuning macros are header-only knobs, so every consumer must
+# see the same values (one definition rule): set them on the target.
+# TCP_NODELAY: without it Nagle and delayed ACK hold each response for
+# ~40 ms, because httplib writes headers and body separately.
+# LISTEN_BACKLOG: httplib's default of 5 drops SYNs in any burst, and
+# each drop costs the client a 1 s, then 3 s, retransmit. The kernel
+# still caps it at net.core.somaxconn.
+target_compile_definitions(httplib INTERFACE
+    CPPHTTPLIB_TCP_NODELAY=true
+    CPPHTTPLIB_LISTEN_BACKLOG=1024)
 
 # Third-party dep warning relaxation — see cmake/EuxisDefaults.cmake
 # for the rationale. Must come AFTER every FetchContent_MakeAvailable
