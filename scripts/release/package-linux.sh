@@ -5,7 +5,9 @@
 #
 # The packages hold the same fully static (musl) binary as the tarball,
 # installed as /usr/bin/euxis, so they declare no dependencies and run on
-# any Debian or RPM distribution of that architecture. Needs dpkg-deb and
+# any Debian or RPM distribution of that architecture, and the tarball's
+# share/euxis/data as /usr/share/euxis/data, which the CLI copies to
+# ~/.euxis/data on first run. Needs dpkg-deb and
 # rpmbuild. SOURCE_DATE_EPOCH (default: the commit time) fixes timestamps.
 set -euo pipefail
 
@@ -42,8 +44,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 tar -xzf "$archive" -C "$work"
 bin="$work/$name"
+data="$work/share/euxis/data"
 if [[ ! -x "$bin" ]]; then
   echo "error: $archive does not contain an executable $name" >&2
+  exit 1
+fi
+if [[ ! -f "$data/config/playbooks/verify-everything.json" ]]; then
+  echo "error: $archive does not contain share/euxis/data" >&2
   exit 1
 fi
 mkdir -p "$out"
@@ -52,6 +59,10 @@ mkdir -p "$out"
 deb_root="$work/deb"
 install -Dm0755 "$bin" "$deb_root/usr/bin/euxis"
 install -Dm0644 "$repo_root/LICENSE" "$deb_root/usr/share/doc/euxis/copyright"
+mkdir -p "$deb_root/usr/share/euxis"
+cp -R "$data" "$deb_root/usr/share/euxis/data"
+find "$deb_root/usr/share/euxis" -type d -exec chmod 0755 {} +
+find "$deb_root/usr/share/euxis" -type f -exec chmod 0644 {} +
 mkdir -p "$deb_root/DEBIAN"
 cat >"$deb_root/DEBIAN/control" <<EOF
 Package: euxis
@@ -72,6 +83,7 @@ rpm_top="$work/rpm"
 mkdir -p "$rpm_top"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 cp "$bin" "$rpm_top/SOURCES/euxis"
 cp "$repo_root/LICENSE" "$rpm_top/SOURCES/LICENSE"
+cp -R "$data" "$rpm_top/SOURCES/data"
 cat >"$rpm_top/SPECS/euxis.spec" <<EOF
 # The binary is already stripped and static: no debuginfo, no rewriting.
 %global debug_package %{nil}
@@ -93,9 +105,14 @@ Statically linked against musl: no runtime dependencies.
 %install
 install -Dm0755 %{_sourcedir}/euxis %{buildroot}/usr/bin/euxis
 install -Dm0644 %{_sourcedir}/LICENSE %{buildroot}/usr/share/licenses/euxis/LICENSE
+mkdir -p %{buildroot}/usr/share/euxis
+cp -R %{_sourcedir}/data %{buildroot}/usr/share/euxis/data
+find %{buildroot}/usr/share/euxis -type d -exec chmod 0755 {} +
+find %{buildroot}/usr/share/euxis -type f -exec chmod 0644 {} +
 
 %files
 /usr/bin/euxis
+/usr/share/euxis
 %license /usr/share/licenses/euxis/LICENSE
 EOF
 rpmbuild -bb --quiet \

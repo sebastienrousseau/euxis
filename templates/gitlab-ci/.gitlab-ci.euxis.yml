@@ -38,17 +38,18 @@ euxis_audit:
       fi
       archive="euxis-${tag}-linux-${arch}.tar.gz"
       base="https://github.com/sebastienrousseau/euxis/releases/download/${tag}"
-      wget -q "${base}/${archive}"
-      wget -q "${base}/${archive}.sha256"
-      sha256sum -c "${archive}.sha256"
-      tar -xzf "$archive"
-      mv "euxis-${tag}-linux-${arch}" euxis
+      # Outside the workspace, so the archive's share/ is not scanned.
+      dir=$(mktemp -d)
+      wget -q -P "$dir" "${base}/${archive}"
+      wget -q -P "$dir" "${base}/${archive}.sha256"
+      (cd "$dir" && sha256sum -c "${archive}.sha256" && tar -xzf "$archive")
+      euxis="$dir/euxis-${tag}-linux-${arch}"
       case "$EUXIS_MODE" in
         forensic) set -- review --forensic ;;
         triage|check|review) set -- "$EUXIS_MODE" ;;
         *) echo "euxis: EUXIS_MODE must be triage, check, review or forensic"; exit 64 ;;
       esac
-      ./euxis "$@" "$EUXIS_TARGET" \
+      "$euxis" "$@" "$EUXIS_TARGET" \
         --sarif euxis-results.sarif \
         --sbom euxis-sbom.cdx.json \
         --evidence euxis-evidence.tar.gz \

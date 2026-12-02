@@ -37,6 +37,7 @@ add_library(euxis-cli-lib STATIC
   src/surface_args.cpp
   src/ci_outputs.cpp
   src/evidence_pack.cpp
+  src/data_seed.cpp
   src/cmd/cache.cpp
   src/cmd/attest.cpp
   src/cmd/scan.cpp
@@ -147,6 +148,7 @@ add_executable(euxis-cli-cpp_tests
   tests/test_cmd_cache.cpp
   tests/test_exit_contract.cpp
   tests/test_ci_outputs.cpp
+  tests/test_data_seed.cpp
   tests/test_cmd_vulndb.cpp
   tests/test_chat_widget.cpp
   tests/test_cmd_certify.cpp

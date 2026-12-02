@@ -26,6 +26,11 @@ private:
     std::vector<CommandEntry> commands_;
 
     void register_commands();
+    /// Run the registered command `resolved`; `remaining` is the
+    /// command as typed followed by its arguments.
+    auto dispatch(const std::string& resolved, const std::vector<std::string>& remaining) -> int;
+    /// Seed the data folder from the release's share/euxis/data.
+    void seed_shipped_data() const;
 };
 
 } // namespace euxis::cli

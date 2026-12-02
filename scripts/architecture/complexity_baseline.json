@@ -645,10 +645,10 @@
       "length": 87
     },
     "apps/cli/src/engine.cpp::euxis::cli::Engine::run( const std :: vector<std::string> & args)": {
-      "ccn": 17,
-      "cognitive": 17,
-      "halstead_difficulty": 29.13,
-      "length": 64
+      "ccn": 15,
+      "cognitive": 14,
+      "halstead_difficulty": 28.47,
+      "length": 54
     },
     "apps/cli/src/lang_detect.cpp::euxis::cli::detect_languages( const std :: string & root_dir)": {
       "ccn": 21,

@@ -109,15 +109,17 @@ Choose one of three paths. The first is the recommended default; the build-from-
 curl -fsSL https://raw.githubusercontent.com/sebastienrousseau/euxis/main/scripts/release/install.sh | sh
 ```
 
-Detects the platform, downloads the matching tarball from the GitHub Release, verifies the SHA-256, optionally verifies the cosign keyless signature if `cosign` is on `PATH`, and drops the binary at `~/.local/bin/euxis`. Set `EUXIS_VERSION=v0.1.x` to pin a specific tag, or `EUXIS_INSTALL_DIR=/usr/local/bin` to install system-wide.
+Detects the platform (Linux amd64 and arm64, Apple silicon macOS), downloads the matching tarball from the GitHub Release, verifies the SHA-256, optionally verifies the cosign keyless signature if `cosign` is on `PATH`, and drops the binary at `~/.local/bin/euxis` and its playbooks and agents at `~/.local/share/euxis/data`. Set `EUXIS_VERSION=v0.0.20` to pin a specific tag, or `EUXIS_INSTALL_DIR=/usr/local/bin` to install system-wide.
+
+Every channel ships the playbooks and agents in `share/euxis/data` beside the binary. On its first command, `euxis` copies them to `~/.euxis/data` (or `$EUXIS_HOME/data`), where its run history also goes; an upgrade adds the new release's new files and never overwrites one you have. A data folder euxis did not create, such as a source checkout, is left alone.
 
 ### Native packages
 
 | Channel | Install |
 |---|---|
 | **Homebrew (personal tap)** | `brew tap sebastienrousseau/tap && brew install euxis` |
-| **Debian / Ubuntu (`.deb`)** | `curl -fsSL -O https://github.com/sebastienrousseau/euxis/releases/latest/download/euxis-linux-amd64.deb && sudo dpkg -i euxis-linux-amd64.deb` |
-| **RHEL / Fedora / openSUSE (`.rpm`)** | `sudo rpm -i https://github.com/sebastienrousseau/euxis/releases/latest/download/euxis-linux-amd64.rpm` |
+| **Debian / Ubuntu (`.deb`)** | `gh release download --repo sebastienrousseau/euxis --pattern 'euxis-*-linux-amd64.deb' && sudo dpkg -i euxis-*-linux-amd64.deb` |
+| **RHEL / Fedora / openSUSE (`.rpm`)** | `gh release download --repo sebastienrousseau/euxis --pattern 'euxis-*-linux-amd64.rpm' && sudo rpm -i euxis-*-linux-amd64.rpm` |
 | **Docker (GHCR, multi-arch)** | `docker run --rm ghcr.io/sebastienrousseau/euxis:latest --version` |
 
 The `.deb` / `.rpm` packages and the multi-arch Docker image are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on every `v*` tag push, signed via Sigstore keyless OIDC, and attested with GitHub-native SLSA build provenance (from v0.0.19, the image signature too; see [SECURITY.md](SECURITY.md#verifying-a-release)).

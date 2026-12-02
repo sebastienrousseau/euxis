@@ -38,17 +38,20 @@ def call(Map args = [:]) {
             fi
             archive="euxis-${tag}-linux-${arch}.tar.gz"
             base="https://github.com/sebastienrousseau/euxis/releases/download/${tag}"
-            curl -fsSLO "${base}/${archive}"
-            curl -fsSLO "${base}/${archive}.sha256"
-            sha256sum -c "${archive}.sha256"
-            tar -xzf "$archive"
-            mv "euxis-${tag}-linux-${arch}" euxis
+            # Outside the workspace, so the archive's share/ is not scanned.
+            dir=$(mktemp -d)
+            (cd "$dir" &&
+              curl -fsSLO "${base}/${archive}" &&
+              curl -fsSLO "${base}/${archive}.sha256" &&
+              sha256sum -c "${archive}.sha256" &&
+              tar -xzf "$archive")
+            euxis="$dir/euxis-${tag}-linux-${arch}"
             case "$EUXIS_MODE" in
               forensic) set -- review --forensic ;;
               triage|check|review) set -- "$EUXIS_MODE" ;;
               *) echo "euxis: mode must be triage, check, review or forensic"; exit 64 ;;
             esac
-            ./euxis "$@" "$EUXIS_TARGET" \
+            "$euxis" "$@" "$EUXIS_TARGET" \
               --sarif euxis-results.sarif \
               --sbom euxis-sbom.cdx.json \
               --evidence euxis-evidence.tar.gz \
