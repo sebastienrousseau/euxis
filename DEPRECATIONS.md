@@ -63,3 +63,17 @@ opening the WebSocket (or `?token=` with `allow_query_param`), not in
 messages; set `gateway.bind` or `host` to expose the gateway, behind a
 TLS proxy; list web origins that must connect in
 `gateway.allowed_origins`.
+
+### Rule findings: fewer, and new fingerprints
+
+A rule match used to produce a finding on every enclosing syntax node
+(one hard-coded AWS key id gave 7 findings); it now produces one, on
+the deepest matching node. `stable_fingerprint` (SARIF
+`partialFingerprints`) is computed from the rule, path, enclosing symbol
+and normalised matched text instead of the node kind and name.
+
+**What to do:** expect lower finding counts from `euxis scan` and from
+`check --sarif`. Baselines or suppressions keyed on fingerprints from
+0.0.19 or earlier match nothing: regenerate them once with 0.0.20. From
+then on fingerprints do not change when code moves or is reindented.
+

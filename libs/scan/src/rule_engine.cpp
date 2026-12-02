@@ -3,8 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <initializer_list>
 #include <sstream>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace euxis::scan {
 
@@ -85,37 +90,59 @@ bool rule_matches_language(const Rule& r, euxis::parse::Language lang) {
            r.languages.end();
 }
 
-auto fnv1a(std::string_view a, std::string_view b,
-           std::string_view c, std::string_view d) -> std::uint64_t {
+auto fnv1a(std::initializer_list<std::string_view> parts) -> std::uint64_t {
     std::uint64_t h = 0xcbf29ce484222325ULL;
-    auto absorb = [&](std::string_view s) {
-        for (unsigned char ch : s) {
+    for (const auto part : parts) {
+        for (const unsigned char ch : part) {
             h ^= ch;
             h *= 0x100000001b3ULL;
         }
-    };
-    absorb(a); absorb(b); absorb(c); absorb(d);
+        h ^= 0xff;  // separator: ("ab","c") and ("a","bc") differ
+        h *= 0x100000001b3ULL;
+    }
     return h;
 }
 
-auto stable_fingerprint(std::string_view rule_id,
-                        std::string_view file,
-                        std::string_view raw_kind,
-                        std::string_view name) -> std::string {
-    std::uint64_t h = fnv1a(rule_id, file, raw_kind, name);
-    static constexpr std::array<char, 16> hex{
-        '0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f',
-    };
-    auto append = [&](std::string& s, std::uint64_t v) {
-        for (int i = 15; i >= 0; --i) {
-            s.push_back(hex[(v >> (i * 4)) & 0xF]);
-        }
-    };
+auto hex128(std::uint64_t h) -> std::string {
+    static constexpr std::array<char, 16> hex{'0', '1', '2', '3', '4', '5', '6', '7',
+                                              '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
     std::string out;
     out.reserve(32);
-    append(out, h);
-    append(out, h ^ 0x5a5a5a5a5a5a5a5aULL);
+    for (const std::uint64_t v : {h, std::uint64_t{h ^ 0x5a5a5a5a5a5a5a5aULL}})
+        for (int i = 15; i >= 0; --i)
+            out.push_back(hex[(v >> (i * 4)) & 0xF]);
     return out;
+}
+
+// "./src//a.js" and "src/a.js" are the same file.
+auto normalised_path(const std::string& file) -> std::string {
+    auto path = std::filesystem::path{file}.lexically_normal().generic_string();
+    return path.starts_with("./") ? path.substr(2) : path;
+}
+
+// Runs of whitespace collapse to one space, so reindenting keeps identity.
+auto normalised_snippet(std::string_view text) -> std::string {
+    std::string out;
+    for (const char c : text) {
+        const bool space = c == ' ' || c == '\t' || c == '\n' || c == '\r';
+        if (!space)
+            out.push_back(c);
+        else if (!out.empty() && out.back() != ' ')
+            out.push_back(' ');
+    }
+    while (!out.empty() && out.back() == ' ')
+        out.pop_back();
+    return out;
+}
+
+// The name of the nearest named ancestor (function, class), or "".
+auto enclosing_symbol(const euxis::cpg::Graph& graph, euxis::cpg::NodeId id) -> std::string_view {
+    for (auto parent = graph.parent(id); parent.is_valid(); parent = graph.parent(parent)) {
+        const auto* node = graph.get(parent);
+        if (node != nullptr && !node->name.empty())
+            return node->name;
+    }
+    return {};
 }
 
 auto make_finding(const Rule& r,
@@ -152,9 +179,25 @@ auto make_finding(const Rule& r,
         f.owasp = *r.metadata.primary_owasp;
     }
     f.compliance_taxa = r.metadata.references;
-    f.stable_fingerprint =
-        stable_fingerprint(f.rule_id, file, node.raw_kind, node.name);
     return f;
+}
+
+// The nodes that match `rule` and have no child that also matches: a
+// match fires once, on the deepest node holding it, not again on each
+// enclosing expression, statement, function and file.
+auto deepest_matches(const Rule& rule, const euxis::parse::Ast& ast, const euxis::cpg::Graph& graph)
+    -> std::vector<const euxis::cpg::Node*> {
+    std::vector<const euxis::cpg::Node*> matched;
+    std::unordered_set<std::uint32_t> has_matching_child;
+    for (const auto& node : graph.nodes()) {
+        const auto text = ast.node_text(node.range);
+        if (text.empty() || !pattern_matches(rule.pattern, text, MatchContext{graph, ast, node.id}))
+            continue;
+        matched.push_back(&node);
+        has_matching_child.insert(graph.parent(node.id).value);
+    }
+    std::erase_if(matched, [&](const auto* n) { return has_matching_child.contains(n->id.value); });
+    return matched;
 }
 
 } // namespace
@@ -165,26 +208,28 @@ auto apply_rules(const RulePack& pack,
                  const std::string& file) -> EngineResult {
     EngineResult result;
     auto& stats = result.stats;
-
-    const auto lang = ast.language();
     stats.rules_evaluated = pack.rules.size();
+    const auto path = normalised_path(file);
+    std::unordered_map<std::string, int> repeats;  // identical keys in this file
 
     for (const auto& rule : pack.rules) {
-        if (!rule_matches_language(rule, lang)) {
+        if (!rule_matches_language(rule, ast.language())) {
             ++stats.skipped_language_mismatch;
             continue;
         }
-        for (const auto& node : graph.nodes()) {
-            ++stats.nodes_visited;
-            auto text = ast.node_text(node.range);
-            if (text.empty()) continue;
-            MatchContext ctx{graph, ast, node.id};
-            if (!pattern_matches(rule.pattern, text, ctx)) continue;
-            result.findings.push_back(make_finding(rule, pack, node, file));
+        stats.nodes_visited += graph.nodes().size();
+        for (const auto* node : deepest_matches(rule, ast, graph)) {
+            auto finding = make_finding(rule, pack, *node, file);
+            const auto snippet = normalised_snippet(ast.node_text(node->range));
+            const auto symbol = enclosing_symbol(graph, node->id);
+            const auto key = finding.rule_id + '\0' + std::string{symbol} + '\0' + snippet;
+            const auto ordinal = std::to_string(repeats[key]++);
+            finding.stable_fingerprint =
+                hex128(fnv1a({finding.rule_id, path, symbol, snippet, ordinal}));
+            result.findings.push_back(std::move(finding));
             ++stats.findings_emitted;
         }
     }
-
     return result;
 }
 
