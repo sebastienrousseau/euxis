@@ -10,6 +10,8 @@ Characters are counted, not bytes. Merge commits are skipped (GitHub
 writes their subject, "Merge pull request #N from ..."), and so are
 commits by bot accounts such as Dependabot, as in the branding check.
 A missing or all-zero base (a new branch) checks the head commit only.
+A base the clone does not have (GitHub's "before" after a force-push)
+is replaced by the merge-base with origin/main, or the head alone.
 
 Exit codes: 0 every subject fits; 1 at least one is too long.
 """
@@ -29,9 +31,26 @@ def git(repo: Path, *args: str) -> str:
                           capture_output=True, text=True).stdout
 
 
+def is_commit(repo: Path, ref: str) -> bool:
+    return subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{ref}^{{commit}}"],
+                          capture_output=True, check=False).returncode == 0
+
+
+def usable_base(repo: Path, base: str | None, head: str) -> str | None:
+    """`base` if the clone has it, else the merge-base with origin/main."""
+    if not base or not base.strip("0"):
+        return None
+    if is_commit(repo, base):
+        return base
+    if is_commit(repo, "refs/remotes/origin/main"):
+        return git(repo, "merge-base", head, "refs/remotes/origin/main").strip()
+    return None
+
+
 def commits(repo: Path, base: str | None, head: str) -> list[tuple[str, str]]:
     """(sha, subject) of the commits to check: no merges, no bots."""
-    target = f"{base}..{head}" if base and base.strip("0") else f"-1 {head}"
+    base = usable_base(repo, base, head)
+    target = f"{base}..{head}" if base else f"-1 {head}"
     out = git(repo, "log", "--no-merges", "--format=%H%x00%ae%x00%s", *target.split())
     rows = [line.split("\0", 2) for line in out.splitlines() if line]
     return [(sha, subject) for sha, email, subject in rows if "[bot]" not in email]

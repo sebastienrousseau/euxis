@@ -81,6 +81,25 @@ class CommitSubjects(unittest.TestCase):
         self.assertEqual(self.run_check("--head", head).returncode, 0)
         self.assertEqual(self.run_check("--base", "0" * 40, "--head", head).returncode, 0)
 
+    # After a force-push, GitHub's "before" is a commit the clone no
+    # longer has: check the head commit (no origin/main here) instead of
+    # crashing.
+    def test_an_unknown_base_falls_back_instead_of_crashing(self) -> None:
+        self.commit("x" * 60)
+        head = self.commit("docs: fine")
+        missing = "d520806f2d1080dcaee5db964a9ec00e196d366d"
+        result = self.run_check("--base", missing, "--head", head)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        long_head = self.commit("y" * 60)
+        self.assertEqual(self.run_check("--base", missing, "--head", long_head).returncode, 1)
+
+    def test_an_unknown_base_uses_the_merge_base_with_origin_main(self) -> None:
+        git(self.repo, "update-ref", "refs/remotes/origin/main", self.base)
+        self.commit("z" * 60)
+        head = self.commit("docs: fine")
+        missing = "d520806f2d1080dcaee5db964a9ec00e196d366d"
+        self.assertEqual(self.run_check("--base", missing, "--head", head).returncode, 1)
+
     def test_message_file_mode_for_the_commit_msg_hook(self) -> None:
         msg = self.repo / "MSG"
         msg.write_text("# comment\nfeat: " + "y" * 50 + "\n\nbody\n", encoding="utf-8")
