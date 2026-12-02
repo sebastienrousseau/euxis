@@ -41,6 +41,7 @@ add_library(euxis-cli-lib STATIC
   src/ci_env.cpp
   src/provider_cli.cpp
   src/secret_file.cpp
+  src/cmd/scan_help.cpp
   src/cmd/cache.cpp
   src/cmd/attest.cpp
   src/cmd/scan.cpp

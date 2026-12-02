@@ -1,7 +1,10 @@
 #include "euxis/a2a/http_transport.hpp"
 
-#include <httplib.h>
+#include "euxis/network/capped_http.hpp"
+
 #include <spdlog/spdlog.h>
+
+#include <httplib.h>
 
 namespace euxis::a2a {
 
@@ -91,10 +94,11 @@ auto HttpA2ATransport::send(std::string_view method,
     const std::string endpoint = path.empty() ? "/" : path;
 
     spdlog::debug("HttpA2ATransport::send POST {} -> {}", scheme_host, endpoint);
-    auto res = client.Post(endpoint, body, "application/json");
+    auto res =
+        network::capped_post(client, endpoint, body, "application/json", kMaxA2AResponseBytes);
 
     if (!res) {
-        auto err = httplib::to_string(res.error());
+        const auto& err = res.error().message;
         spdlog::error("HttpA2ATransport::send failed: {}", err);
         return std::unexpected("HTTP request failed: " + err);
     }
@@ -106,7 +110,7 @@ auto HttpA2ATransport::send(std::string_view method,
     }
 
     try {
-        auto response_json = nlohmann::json::parse(res->body);
+        auto response_json = nlohmann::json::parse(res->body);  // capped above
         return response_json;
     } catch (const nlohmann::json::exception& e) {
         spdlog::error("HttpA2ATransport::send: JSON parse error: {}", e.what());
@@ -129,10 +133,10 @@ auto HttpA2ATransport::discover(std::string_view url)
     const std::string endpoint = path + "/.well-known/agent.json";
 
     spdlog::debug("HttpA2ATransport::discover GET {} -> {}", scheme_host, endpoint);
-    auto res = client.Get(endpoint);
+    auto res = network::capped_get(client, endpoint, kMaxA2AResponseBytes);
 
     if (!res) {
-        auto err = httplib::to_string(res.error());
+        const auto& err = res.error().message;
         spdlog::error("HttpA2ATransport::discover failed: {}", err);
         return std::unexpected("HTTP request failed: " + err);
     }

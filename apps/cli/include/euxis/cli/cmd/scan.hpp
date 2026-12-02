@@ -21,7 +21,7 @@ namespace euxis::cli::cmd {
 ///              [--sarif=<path>] [--no-sarif]
 ///              [--language=<lang>]
 ///              [--fail-on=<sev>]
-///              [--max-files=<n>]
+///              [--max-files=<n>] [--max-file-bytes=<n>]
 ///              [--quiet]`
 ///
 /// Walks `target` (default: cwd), parses every supported file via
@@ -38,6 +38,9 @@ namespace euxis::cli::cmd {
 ///   2  advisory findings (below --fail-on, default Medium)
 ///   3  blocking findings (at or above --fail-on, default High)
 int cmd_scan(Context& ctx, const std::vector<std::string>& args);
+
+/// Print `euxis scan --help`.
+void print_scan_help();
 
 /// The result of the scan behind `check --sarif/--fail-on/--evidence`.
 struct GateScan {

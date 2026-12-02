@@ -2,30 +2,12 @@
 /// @brief Implementation of `euxis scan`.
 
 #include "euxis/cli/cmd/scan.hpp"
-#include "euxis/cli/exit_codes.hpp"
-#include "euxis/cli/sarif.hpp"
-
-#include <algorithm>
-#include <array>
-#include <expected>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <mutex>
-#include <optional>
-#include <print>
-#include <sstream>
-#include <string>
-#include <memory>
-#include <thread>
-#include <unordered_set>
-#include <vector>
-
-#include <nlohmann/json.hpp>
 
 #include "euxis/cache/hash.hpp"
 #include "euxis/cache/key.hpp"
 #include "euxis/cache/store.hpp"
+#include "euxis/cli/exit_codes.hpp"
+#include "euxis/cli/sarif.hpp"
 #include "euxis/cpg/builder.hpp"
 #include "euxis/cpg/ddg.hpp"
 #include "euxis/ensemble/deterministic.hpp"
@@ -41,6 +23,25 @@
 #include "euxis/taint/builtin_specs.hpp"
 #include "euxis/taint/spec.hpp"
 
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <expected>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <print>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <unordered_set>
+#include <vector>
+
 namespace euxis::cli::cmd {
 
 namespace {
@@ -54,6 +55,7 @@ struct ScanArgs {
     std::optional<euxis::parse::Language> language_filter;
     euxis::security::Severity fail_on{euxis::security::Severity::High};
     std::size_t max_files{10'000};
+    std::size_t max_file_bytes{4 * 1024 * 1024};  ///< larger files are skipped (S12)
 
     /// libs/taint forward-DDG analyzer toggle. Default: on.
     bool run_taint{true};
@@ -110,6 +112,33 @@ auto parse_severity_token(std::string_view s)
     return sev;
 }
 
+// A whole decimal number, or nullopt.
+auto parse_count(std::string_view text) -> std::optional<std::size_t> {
+    std::size_t n = 0;
+    const auto* end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(text.data(), end, n);
+    if (text.empty() || ec != std::errc{} || ptr != end)
+        return std::nullopt;
+    return n;
+}
+
+// --max-files=<n> and --max-file-bytes=<n>; nullopt for any other flag.
+auto parse_limit(std::string_view s, ScanArgs& a)
+    -> std::optional<std::expected<void, std::string>> {
+    using Limit = std::pair<std::string_view, std::size_t ScanArgs::*>;
+    for (const auto& [prefix, field] : {Limit{"--max-files=", &ScanArgs::max_files},
+                                        Limit{"--max-file-bytes=", &ScanArgs::max_file_bytes}}) {
+        if (!s.starts_with(prefix))
+            continue;
+        const auto n = parse_count(s.substr(prefix.size()));
+        if (!n)
+            return std::unexpected(std::string{prefix} + "<n>: invalid integer");
+        a.*field = *n;
+        return std::expected<void, std::string>{};
+    }
+    return std::nullopt;
+}
+
 auto parse_args(const std::vector<std::string>& argv)
     -> std::expected<ScanArgs, std::string> {
     ScanArgs a;
@@ -156,11 +185,9 @@ auto parse_args(const std::vector<std::string>& argv)
             a.fail_on = *sev;
             continue;
         }
-        if (s.starts_with("--max-files=")) {
-            try { a.max_files = std::stoul(s.substr(12)); }
-            catch (...) {
-                return std::unexpected("--max-files=<n>: invalid integer");
-            }
+        if (auto limit = parse_limit(s, a)) {
+            if (!*limit)
+                return std::unexpected(limit->error());
             continue;
         }
         if (s == "--help" || s == "-h") return std::unexpected("__help__");
@@ -178,41 +205,6 @@ auto parse_args(const std::vector<std::string>& argv)
     return a;
 }
 
-void print_help() {
-    std::println("Usage: euxis scan [target] --rules=<path> [options]");
-    std::println("");
-    std::println("Applies OpenGrep / Semgrep-format YAML rule packs to the");
-    std::println("target directory (default: cwd). Walks the tree, parses each");
-    std::println("supported file, projects the AST to a Code Property Graph, and");
-    std::println("runs each rule's pattern against every node's source bytes.");
-    std::println("");
-    std::println("Options:");
-    std::println("  --rules=<path>       YAML rule pack (repeatable; optional if --taint is on)");
-    std::println("  --taint              Run the forward-DDG taint analyzer (default: on)");
-    std::println("  --no-taint           Disable the taint analyzer");
-    std::println("  --reach              Annotate findings with reachability taxa (default: on)");
-    std::println("  --no-reach           Disable reachability annotation");
-    std::println("  --ensemble           Run libs/ensemble multi-verifier quorum (default: off)");
-    std::println("  --no-ensemble        (explicit) disable ensemble");
-    std::println("  --cache              Use the incremental scan cache (default: on)");
-    std::println("  --no-cache           Disable the cache (every file re-parsed)");
-    std::println("  --cache-db=<path>    Override the cache database location");
-    std::println("  --parallel           Scan files in parallel across worker threads (default: on)");
-    std::println("  --no-parallel        Disable parallelism (single-threaded scan)");
-    std::println("  --sarif=<path>       SARIF 2.1.0 output (default: euxis-scan.sarif.json)");
-    std::println("  --no-sarif           Skip SARIF emission (text summary only)");
-    std::println("  --language=<lang>    Restrict to one language (c, cpp, rust, ...)");
-    std::println("  --fail-on=<sev>      Severity threshold for blocking exit code 3");
-    std::println("                       (critical | high | medium | low | info | none; default: high)");
-    std::println("  --max-files=<n>      Cap on files scanned (default: 10000)");
-    std::println("  --quiet              Print only the summary line");
-    std::println("");
-    std::println("Exit codes:");
-    std::println("  0  no findings at or above --fail-on");
-    std::println("  1  infra error");
-    std::println("  2  advisory findings (below --fail-on)");
-    std::println("  3  blocking findings (at or above --fail-on)");
-}
 
 auto should_skip(const std::filesystem::path& relative) -> bool {
     for (const auto& seg : relative) {
@@ -518,41 +510,49 @@ void merge_file_result(ScanContext& ctx, FileScanResult&& r) {
 /// Runs serially because the filesystem walk itself is not the
 /// hot path; the parallelism lives downstream in the per-file
 /// scan loop.
-auto collect_target_files(const ScanArgs& args)
-    -> std::expected<std::vector<std::filesystem::path>, std::string> {
-    namespace fs = std::filesystem;
-    std::vector<fs::path> files;
-
-    if (!fs::exists(args.target)) {
-        return std::unexpected("scan target does not exist: " + args.target.string());
-    }
-
-    if (fs::is_regular_file(args.target)) {
-        files.push_back(args.target);
-        return files;
-    }
-
+// A regular file (links are never followed out of the target) of at
+// most --max-file-bytes; a larger one is reported on stderr, not read.
+auto admit_file(const std::filesystem::directory_entry& entry, const ScanArgs& args) -> bool {
     std::error_code ec;
-    fs::recursive_directory_iterator it(
-        args.target,
-        fs::directory_options::skip_permission_denied,
-        ec);
-    if (ec) {
+    if (!std::filesystem::is_regular_file(entry.symlink_status(ec)))
+        return false;
+    const auto size = entry.file_size(ec);
+    if (ec || size <= args.max_file_bytes)
+        return !ec;
+    std::println(stderr, "euxis scan: skipping {} ({} bytes, over --max-file-bytes={})",
+                 entry.path().string(), size, args.max_file_bytes);
+    return false;
+}
+
+// Every admitted file under the target directory, up to --max-files.
+auto walk_files(const ScanArgs& args)
+    -> std::expected<std::vector<std::filesystem::path>, std::string> {
+    std::error_code ec;
+    std::filesystem::recursive_directory_iterator it(
+        args.target, std::filesystem::directory_options::skip_permission_denied, ec);
+    if (ec)
         return std::unexpected("scan target walk: " + ec.message());
-    }
-    fs::recursive_directory_iterator end;
-    for (; it != end; it.increment(ec)) {
+    std::vector<std::filesystem::path> files;
+    for (; it != std::filesystem::recursive_directory_iterator{} && files.size() < args.max_files;
+         it.increment(ec)) {
         if (ec) { ec.clear(); continue; }
-        if (files.size() >= args.max_files) break;
-        auto rel = it->path().lexically_relative(args.target);
-        if (should_skip(rel)) {
+        if (should_skip(it->path().lexically_relative(args.target))) {
             if (it->is_directory(ec)) it.disable_recursion_pending();
             continue;
         }
-        if (fs::is_regular_file(it->symlink_status(ec)))  // never follow links out
+        if (admit_file(*it, args))
             files.push_back(it->path());
     }
     return files;
+}
+
+auto collect_target_files(const ScanArgs& args)
+    -> std::expected<std::vector<std::filesystem::path>, std::string> {
+    if (!std::filesystem::exists(args.target))
+        return std::unexpected("scan target does not exist: " + args.target.string());
+    if (std::filesystem::is_regular_file(args.target))
+        return std::vector<std::filesystem::path>{args.target};
+    return walk_files(args);
 }
 
 auto walk_target(ScanContext& ctx, const ScanArgs& args)
@@ -738,7 +738,7 @@ int cmd_scan(Context& /*ctx*/, const std::vector<std::string>& argv) {
     auto parsed = parse_args(argv);
     if (!parsed) {
         if (parsed.error() == "__help__") {
-            print_help();
+            print_scan_help();
             return to_int(ExitCode::Success);
         }
         std::println(stderr, "euxis scan: {}", parsed.error());

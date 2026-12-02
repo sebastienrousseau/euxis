@@ -132,6 +132,21 @@ TEST(OsvClient, Non2xxIsSurfacedAsUpstreamStatus) {
     EXPECT_EQ(vulns.error().kind, ErrorKind::UpstreamStatus);
 }
 
+// A response larger than the cap is cut off and refused (audit S12).
+TEST(OsvClient, OversizedResponseIsRefused) {
+    MockOsvServer mock{R"({"vulns":[],"pad":")" + std::string(4096, 'x') + R"("})"};
+    OsvClientConfig cfg;
+    cfg.base_url = mock.base_url();
+    cfg.max_retries = 0;
+    cfg.max_response_bytes = 1024;
+    OsvClient client{cfg};
+
+    auto vulns = client.query_by_purl("pkg:pypi/foo@1.0");
+    ASSERT_FALSE(vulns.has_value());
+    EXPECT_EQ(vulns.error().kind, ErrorKind::InvalidResponse);
+    EXPECT_NE(vulns.error().message.find("1024"), std::string::npos) << vulns.error().message;
+}
+
 TEST(OsvClient, MalformedJsonIsSurfacedAsInvalidResponse) {
     MockOsvServer mock{"not a json {{"};
     OsvClientConfig cfg;

@@ -1,8 +1,11 @@
+#include "euxis/a2a/http_transport.hpp"
+
 #include <gtest/gtest.h>
 
+#include <future>
+#include <httplib.h>
 #include <string>
-
-#include "euxis/a2a/http_transport.hpp"
+#include <thread>
 
 namespace euxis::a2a {
 namespace {
@@ -154,6 +157,42 @@ TEST(HttpTransportTest, SendWithEmptyMethod) {
     HttpA2ATransport transport("http://127.0.0.1:1");
     auto result = transport.send("", {});
     ASSERT_FALSE(result.has_value());
+}
+
+// A remote agent that answers with more than kMaxA2AResponseBytes is
+// cut off and refused, for both calls (audit S12).
+TEST(HttpTransportTest, OversizedResponsesAreRefused) {
+    const std::string huge = R"({"pad":")" + std::string(kMaxA2AResponseBytes, 'x') + R"("})";
+    httplib::Server srv;
+    srv.Post("/", [&](const httplib::Request&, httplib::Response& res) {
+        res.set_content(huge, "application/json");
+    });
+    srv.Get("/.well-known/agent.json", [&](const httplib::Request&, httplib::Response& res) {
+        res.set_content(huge, "application/json");
+    });
+    std::promise<int> bound;
+    std::thread th([&] {
+        bound.set_value(srv.bind_to_any_port("127.0.0.1"));
+        srv.listen_after_bind();
+    });
+    const auto url = "http://127.0.0.1:" + std::to_string(bound.get_future().get());
+    // Stop and join on every exit, including a failed ASSERT.
+    struct Stop {
+        httplib::Server& srv;
+        std::thread& th;
+        ~Stop() {
+            srv.stop();
+            th.join();
+        }
+    } stop{srv, th};
+
+    HttpA2ATransport transport(url);
+    auto sent = transport.send("tasks/get", nlohmann::json::object());
+    ASSERT_FALSE(sent.has_value());
+    EXPECT_NE(sent.error().find("larger than"), std::string::npos) << sent.error();
+    auto card = HttpA2ATransport::discover(url);
+    ASSERT_FALSE(card.has_value());
+    EXPECT_NE(card.error().find("larger than"), std::string::npos) << card.error();
 }
 
 } // namespace

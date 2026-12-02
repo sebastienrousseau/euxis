@@ -452,12 +452,6 @@
       "halstead_difficulty": 30.14,
       "length": 24
     },
-    "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::collect_target_files( const ScanArgs & args)": {
-      "ccn": 10,
-      "cognitive": 15,
-      "halstead_difficulty": 33.57,
-      "length": 36
-    },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::deserialize_findings( const std :: string & json_str)": {
       "ccn": 14,
       "cognitive": 22,
@@ -467,8 +461,8 @@
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::parse_args( const std :: vector<std::string> & argv)": {
       "ccn": 29,
       "cognitive": 55,
-      "halstead_difficulty": 39.51,
-      "length": 67
+      "halstead_difficulty": 35.8,
+      "length": 65
     },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::scan_file_compute( const std :: filesystem :: path & file , const ScanArgs & args , const std :: vector<euxis::scan::RulePack> & packs , const std :: string & ruleset_hash , euxis :: cache :: ScanCache * cache)": {
       "ccn": 20,
@@ -2167,12 +2161,6 @@
       "cognitive": 122,
       "halstead_difficulty": 51.02,
       "length": 97
-    },
-    "libs/vulndb/src/osv_client.cpp::euxis::vulndb::post_with_retry( const OsvClientConfig & cfg , const std :: string & body)": {
-      "ccn": 9,
-      "cognitive": 14,
-      "halstead_difficulty": 37.64,
-      "length": 38
     }
   },
   "files": {

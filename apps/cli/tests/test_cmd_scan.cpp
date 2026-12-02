@@ -230,6 +230,38 @@ TEST_F(ScanCmdTest, MissingRulesFileIsInfraError) {
 // Happy path — full pipeline runs
 // ---------------------------------------------------------------------------
 
+// A file over --max-file-bytes is skipped, and says so (audit S12).
+TEST_F(ScanCmdTest, OversizedFileIsSkippedAndReported) {
+    write_python_fixture("small.py");
+    {
+        std::ofstream big{tmpdir / "big.py"};
+        big << "def process(user_input):\n    result = eval(user_input)\n";
+        big << "# " << std::string(4096, 'x') << "\n";
+    }
+    write_rules_yaml();
+    auto argv = base_argv();
+    argv.push_back("--rules=" + rules_path.string());
+    argv.push_back("--no-taint");
+    argv.push_back("--no-reach");
+    argv.push_back("--no-cache");
+    argv.push_back("--max-file-bytes=1024");
+    const auto err = capture_cerr([&] { return cmd_scan(ctx, argv); });
+    EXPECT_NE(err.find("big.py"), std::string::npos) << err;
+    std::ifstream f(sarif_path);
+    const auto sarif = nlohmann::json::parse(f);
+    const auto& results = sarif["runs"][0]["results"];
+    ASSERT_FALSE(results.empty());
+    for (const auto& r : results) {  // every finding is from small.py, none from big.py
+        EXPECT_NE(r.dump().find("small.py"), std::string::npos);
+        EXPECT_EQ(r.dump().find("big.py"), std::string::npos);
+    }
+}
+
+TEST_F(ScanCmdTest, InvalidMaxFileBytesIsInfraError) {
+    EXPECT_EQ(cmd_scan(ctx, {"--max-file-bytes=lots", "--rules=" + rules_path.string()}),
+              to_int(ExitCode::InfraError));
+}
+
 // A threshold of none blocks nothing: findings stay advisory.
 TEST_F(ScanCmdTest, FailOnNoneNeverBlocks) {
     write_python_fixture();
