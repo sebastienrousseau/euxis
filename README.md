@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/sebastienrousseau/euxis/actions/workflows/cpp.yml"><img src="https://img.shields.io/github/actions/workflow/status/sebastienrousseau/euxis/cpp.yml?branch=main&style=for-the-badge&logo=github" alt="Build" /></a>
   <a href="https://github.com/sebastienrousseau/euxis/releases"><img src="https://img.shields.io/github/v/release/sebastienrousseau/euxis?include_prereleases&style=for-the-badge&color=fc8d62" alt="Release" /></a>
-  <a href="https://sebastienrousseau.github.io/euxis/"><img src="https://img.shields.io/badge/Docs-gh--pages-66c2a5?style=for-the-badge" alt="Docs" /></a>
+  <a href="https://docs.euxis.co/"><img src="https://img.shields.io/badge/Docs-docs.euxis.co-66c2a5?style=for-the-badge" alt="Docs" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg?style=for-the-badge" alt="License: AGPL-3.0" /></a>
   <a href="https://euxis.co"><img src="https://img.shields.io/badge/euxis.co-Project%20site-orange?style=for-the-badge" alt="Project site" /></a>
 </p>
@@ -426,7 +426,7 @@ Synthetic microbenchmarks measure library overhead, not user-visible performance
 | [SDK example](docs/examples/cpp/a2a_minimal_server/README.md) | Minimal A2A v0.2 server |
 | API reference | Build locally: `cmake --build cmake-build --target docs` |
 
-Hosted documentation lives at [sebastienrousseau.github.io/euxis](https://sebastienrousseau.github.io/euxis/).
+Hosted documentation lives at [docs.euxis.co](https://docs.euxis.co/), published from each release tag.
 
 ---
 

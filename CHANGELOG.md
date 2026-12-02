@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The manual lives at <https://docs.euxis.co/>**: it was served from GitHub Pages under `sebastienrousseau.com/euxis/`, a personal domain, while `euxis --help` metadata (`cli-schema.json`) and the man page already named `docs.euxis.co`. Pages now serves the manual on `docs.euxis.co`, on the verified `euxis.co` domain, and the README badge, `docs/README.md` and the Docs workflow point there
+
 ## [0.0.20] - 2026-12-02
 
 ### Security

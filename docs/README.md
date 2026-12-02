@@ -24,4 +24,4 @@ If you are writing docs of your own, read `AIO-mandate.md` first. The mandate is
 
 ## Tooling
 
-Sphinx (with MyST for Markdown) builds the site from `conf.py` and `index.rst`, with the pinned toolchain in `requirements.txt`. Every pull request builds it (*Sphinx documentation build gate* in `quality-gates.yml`), and `.github/workflows/docs.yml` publishes it to <https://sebastienrousseau.github.io/euxis/> on each release. `scripts/architecture/check_doc_links.py` fails on a relative link to a missing file. Doxygen generates the C++ API reference under `EUXIS_BUILD_DOCS=ON` (default in CMake; auto-skips if Doxygen is missing).
+Sphinx (with MyST for Markdown) builds the site from `conf.py` and `index.rst`, with the pinned toolchain in `requirements.txt`. Every pull request builds it (*Sphinx documentation build gate* in `quality-gates.yml`), and `.github/workflows/docs.yml` publishes it to <https://docs.euxis.co/> on each release. `scripts/architecture/check_doc_links.py` fails on a relative link to a missing file. Doxygen generates the C++ API reference under `EUXIS_BUILD_DOCS=ON` (default in CMake; auto-skips if Doxygen is missing).

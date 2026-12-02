@@ -1,7 +1,7 @@
 name: Docs
 
 # Publish the Sphinx manual to GitHub Pages when a release is tagged (or
-# on demand), so https://sebastienrousseau.github.io/euxis/ matches the
+# on demand), so https://docs.euxis.co/ matches the
 # latest release. Pull requests build it in quality-gates.yml.
 on:
   push:
