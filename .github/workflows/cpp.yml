@@ -112,11 +112,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install dependencies and nsjail
+      - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-14 gcc-14 libsodium-dev nlohmann-json3-dev \
-            libspdlog-dev libfmt-dev libgtest-dev libsqlite3-dev pkg-config nsjail python3
+            libspdlog-dev libfmt-dev libgtest-dev libsqlite3-dev pkg-config python3 \
+            autoconf bison flex libnl-route-3-dev libprotobuf-dev libtool make \
+            protobuf-compiler
+      # Ubuntu 24.04 does not package nsjail: build the 3.6 release,
+      # pinned by commit so a moved tag cannot change what runs.
+      - name: Build nsjail 3.6 from source
+        env:
+          NSJAIL_SHA: f78475530b46d0186111a9096b30725f816b55fe
+        run: |
+          git init -q "$RUNNER_TEMP/nsjail"
+          cd "$RUNNER_TEMP/nsjail"
+          git remote add origin https://github.com/google/nsjail.git
+          git fetch -q --depth 1 origin "$NSJAIL_SHA"
+          git checkout -q FETCH_HEAD
+          git submodule update -q --init --depth 1
+          make -j"$(nproc)"
+          sudo install -m 0755 nsjail /usr/local/bin/nsjail
           nsjail --help > /dev/null 2>&1 || { echo "::error::nsjail is not usable"; exit 1; }
       - name: Allow unprivileged user namespaces
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
