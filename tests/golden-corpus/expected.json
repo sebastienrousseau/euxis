@@ -1,0 +1,12 @@
+{
+  "comment": "One finding per real issue in corpus/, with euxis scan --rules=data/rules/examples.yaml and its defaults (taint and reachability on). Reviewed by hand; change it only with a reason in the commit.",
+  "findings": [
+    {"rule": "euxis-taint/go.getenv->go.exec", "file": "shell.go", "line": 10, "column": 2},
+    {"rule": "euxis-taint/py.input->py.os_system", "file": "shell.py", "line": 6, "column": 5},
+    {"rule": "opengrep/examples.yaml/aws-access-key-id", "file": "creds.py", "line": 2, "column": 12},
+    {"rule": "opengrep/examples.yaml/dangerous-eval", "file": "evil.js", "line": 1, "column": 11},
+    {"rule": "opengrep/examples.yaml/dangerous-eval", "file": "evil.js", "line": 3, "column": 11},
+    {"rule": "opengrep/examples.yaml/hashlib-weak-hash", "file": "legacy.py", "line": 6, "column": 20},
+    {"rule": "opengrep/examples.yaml/pickle-loads", "file": "legacy.py", "line": 10, "column": 12}
+  ]
+}

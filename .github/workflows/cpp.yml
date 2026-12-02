@@ -77,6 +77,10 @@ jobs:
       # real command, and those of the strict commands parse.
       - name: Documented command lines run
         run: python3 scripts/architecture/check_documented_flags.py --cli build/cmake-build/apps/cli/euxis-cli
+      # One finding per known issue in tests/golden-corpus/, the same
+      # SARIF cold and warm, unique fingerprints (WP-M1.5).
+      - name: Golden corpus
+        run: python3 scripts/architecture/check_golden_corpus.py --cli build/cmake-build/apps/cli/euxis-cli
       - name: Benchmark
         run: make cpp-bench
       - name: Upload benchmark results
