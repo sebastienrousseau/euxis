@@ -90,6 +90,18 @@ TEST_P(SurfaceUsage, FormatWithoutValueIsUsageError) {
     EXPECT_EQ(GetParam()(ctx, {"--format"}), to_int(ExitCode::Usage));
 }
 
+// --help is honoured only after the arguments parse, so a documented
+// line plus --help checks every flag without running anything.
+TEST_P(SurfaceUsage, UnknownFlagBeforeHelpIsUsageError) {
+    Context ctx;
+    EXPECT_EQ(GetParam()(ctx, {"--definitely-not-a-flag", "--help"}), to_int(ExitCode::Usage));
+}
+
+TEST_P(SurfaceUsage, ValidFlagsThenHelpPrintsHelp) {
+    Context ctx;
+    EXPECT_EQ(GetParam()(ctx, {".", "--ci", "--fail-on", "high", "--help"}), 0);
+}
+
 INSTANTIATE_TEST_SUITE_P(CheckTriageReview, SurfaceUsage,
                          ::testing::Values(&cmd::cmd_check, &cmd::cmd_triage, &cmd::cmd_review));
 

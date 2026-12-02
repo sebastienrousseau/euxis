@@ -1,5 +1,7 @@
 # Agent Development Guide
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 ## Overview
 
 This guide covers creating, testing, and deploying new agents in the Euxis fleet. Whether adding a permanent fleet agent or a third-party plugin, follow these steps to ensure quality and compatibility.
@@ -8,7 +10,7 @@ This guide covers creating, testing, and deploying new agents in the Euxis fleet
 
 The fastest way to add a new agent is via the plugin API:
 
-```bash
+```text
 # 1. Create the prompt file
 cat > ~/my-agent.txt <<'EOF'
 ---
@@ -132,13 +134,13 @@ AGENTS=("architect" ... "my-agent")
 bash -n ~/.euxis/agents/prompts/fleet/my-agent.txt
 
 # Lint validation (checks frontmatter, sections, registry)
-euxis-lint
+euxis lint
 
 # Health check
 euxis health
 
 # Gym evaluation
-euxis-gym my-agent "standard-task"
+euxis gym my-agent "standard-task"
 ```
 
 ### Step 6: Test
@@ -187,7 +189,7 @@ Every agent prompt automatically receives (in order):
 
 ### Example 1: Code Review Agent
 
-```
+```text
 euxis reviewer "Review PR #42 for security and correctness"
 ```
 
@@ -195,7 +197,7 @@ Flow: reviewer reads diff → applies SECURITY-001 and QUALITY-001 patterns → 
 
 ### Example 2: Orchestrated Multi-Agent Task
 
-```
+```text
 euxis architect "Design a caching layer for the API"
 euxis-dispatch plan.json  # architect's output manifest
 ```
@@ -204,7 +206,7 @@ Flow: architect produces dispatch manifest → euxis-dispatch routes to sub-agen
 
 ### Example 3: Research + Implementation Pipeline
 
-```
+```text
 euxis researcher "Survey rate limiting approaches for REST APIs"
 euxis architect "Design rate limiter based on research findings"
 euxis debugger "Implement the rate limiter per architect spec"
@@ -228,7 +230,7 @@ tail -5 ~/.euxis/metrics/events.jsonl | jq .
 tail -20 ~/.euxis/data/runtime/projects/*/my-agent/memory.md
 
 # Run lint for specific issues
-euxis-lint 2>&1 | grep my-agent
+euxis lint 2>&1 | grep my-agent
 ```
 
 ## Architecture Reference

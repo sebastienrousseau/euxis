@@ -1,5 +1,7 @@
 # Euxis Fleet Guide
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **Enterprise Unified eXecution Intelligence System**
 
 Version v0.0.19
@@ -104,7 +106,7 @@ Scale your team. Coordinate your way.
 Central command for complex coordination.
 
 ```bash
-euxis-dispatch manifest.json
+euxis dispatch manifest.json
 ```
 
 Perfect for intricate projects requiring tight synchronization.
@@ -114,7 +116,7 @@ Perfect for intricate projects requiring tight synchronization.
 Specialists coordinate directly.
 
 ```bash
-euxis-dispatch --mode mesh manifest.json
+euxis dispatch --mode mesh manifest.json
 ```
 
 Dispatch-enabled: `architect`, `inspector`, `responder`, `gatekeeper`
@@ -126,7 +128,7 @@ Best when domain experts know their workflows better than central command.
 Autonomous execution across boundaries.
 
 ```bash
-euxis-dispatch --mode federated manifest.json
+euxis dispatch --mode federated manifest.json
 ```
 
 For cross-project work requiring independent operation.
@@ -295,11 +297,11 @@ Use a squad when your task needs multiple viewpoints working together. A single 
 ### Squad Commands
 
 ```bash
-euxis-squad list                                # See all squads
-euxis-squad info build                          # View squad details and members
-euxis-squad deploy quality "Audit auth module"  # Deploy the entire squad
-euxis-squad members vision                      # List members with their roles
-euxis-squad validate                            # Verify all squad members exist in registry
+euxis squad list                                # See all squads
+euxis squad info build                          # View squad details and members
+euxis squad deploy quality "Audit auth module"  # Deploy the entire squad
+euxis squad members vision                      # List members with their roles
+euxis squad validate                            # Verify all squad members exist in registry
 ```
 
 **How it works:** When you deploy a squad, Euxis generates a dispatch manifest with all squad members and executes them in parallel. The lead agent coordinates the work and synthesizes the final output.
@@ -346,11 +348,11 @@ Each phase:
 ### Playbook Commands
 
 ```bash
-euxis-playbook list                                             # See available playbooks
-euxis-playbook info zero-to-one                                 # View phase breakdown
-euxis-playbook run zero-to-one "Launch auth service" --dry-run  # Preview without executing
-euxis-playbook run red-alert "Production DB outage"             # Execute emergency response
-euxis-playbook status                                           # View session history
+euxis playbook list                                             # See available playbooks
+euxis playbook info zero-to-one                                 # View phase breakdown
+euxis playbook run zero-to-one "Launch auth service" --dry-run  # Preview without executing
+euxis playbook run red-alert "Production DB outage"             # Execute emergency response
+euxis playbook status                                           # View session history
 ```
 
 **Dry run first:** Always preview with `--dry-run` to see exactly what will execute before committing to a full playbook run.
@@ -404,7 +406,7 @@ Each agent receives:
 euxis combo list                                              # See available combos
 euxis combo info protect                                    # View the chain
 euxis combo run envision "Design onboarding flow"           # Execute the combo
-euxis combo run protect "Audit payment module" --provider claude  # Override provider for all agents
+EUXIS_LOCAL_ONLY=1 euxis combo run protect "Audit payment module"  # Every agent on local Ollama
 ```
 
 ### Squads vs. Playbooks vs. Combos
@@ -425,35 +427,35 @@ euxis <agent> "<task>"
 ```
 
 ### Orchestrated Work
-```bash
+```text
 euxis orchestrator "<complex goal>"
 ```
 
 ### Parallel Dispatch
 ```bash
-euxis-dispatch manifest.json
+euxis dispatch manifest.json
 ```
 
 ### Adversarial Review
 ```bash
-euxis-council "<decision>"
+euxis council "<decision>"
 ```
 
 ### Autonomous Retry
 ```bash
-euxis-loop <agent> "<task>" "<verify_cmd>"
+euxis loop <agent> "<task>" "<verify_cmd>"
 ```
 
 ### Codex Templates
 ```bash
-euxis-codex list                                                    # Browse templates
-euxis-codex run xray CODEX_CODEBASE_PATH=./src CODEX_ENTRY_POINT=main.py  # Execute
+euxis codex list                                                    # Browse templates
+euxis codex run xray CODEX_CODEBASE_PATH=./src CODEX_ENTRY_POINT=main.py  # Execute
 ```
 
 ### Git Hooks
 ```bash
-euxis-hooks install                     # Brand every commit automatically
-euxis-hooks status                      # Check installation
+euxis hooks install                     # Brand every commit automatically
+euxis hooks status                      # Check installation
 ```
 
 ---

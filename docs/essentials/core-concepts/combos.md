@@ -15,16 +15,16 @@ Combos are predefined sequential chains of agents optimized for specific pattern
 
 ```bash
 # Apple-style design workflow
-euxis-combo run envision "Design minimalist login interface"
+euxis combo run envision "Design minimalist login interface"
 
 # Maximum security assurance
-euxis-combo run protect "Audit OAuth2 implementation"
+euxis combo run protect "Audit OAuth2 implementation"
 
 # End-to-end content production
-euxis-combo run craft "Create API tutorial with examples"
+euxis combo run craft "Create API tutorial with examples"
 
 # View combo details
-euxis-combo info refine
+euxis combo info refine
 ```
 
 ## Available Combos
@@ -157,10 +157,10 @@ Create standalone combo file:
 
 ```bash
 # Register and run custom combo
-euxis-combo run performance-optimizer "Optimize database queries for user dashboard"
+euxis combo run performance-optimizer "Optimize database queries for user dashboard"
 
-# Test with different providers
-euxis-combo run ai-safety "Review ML model training pipeline" --provider gemini
+# Run every agent on a local Ollama model
+EUXIS_LOCAL_ONLY=1 euxis combo run ai-safety "Review ML model training pipeline"
 ```
 
 ## Combo Patterns
@@ -185,16 +185,16 @@ Multiple risk perspectives before approval:
 
 ```bash
 # List all available combos
-euxis-combo list
+euxis combo list
 
 # View combo chain details
-euxis-combo info <combo-id>
+euxis combo info <combo-id>
 
 # Execute combo with task
-euxis-combo run <combo-id> "<task>" [--provider P]
+euxis combo run <combo-id> "<task>"
 
 # Validate combo agents exist
-euxis-combo validate
+euxis combo validate
 ```
 
 ## Agent Flow Optimization
@@ -218,16 +218,16 @@ euxis-combo validate
 
 ```bash
 # Execute combo
-euxis-combo run <combo-id> "<task>"
+euxis combo run <combo-id> "<task>"
 
-# Override model provider for entire chain
-euxis-combo run <combo-id> "<task>" --provider gemini
+# Run the entire chain on a local Ollama model (no per-run provider flag)
+EUXIS_LOCAL_ONLY=1 euxis combo run <combo-id> "<task>"
 
 # List combos with chain details
-euxis-combo list --verbose
+euxis combo list --verbose
 
 # Validate combo definitions
-euxis-combo validate
+euxis combo validate
 ```
 
 **See Also**: [Agents](agents.md) for individual specialists, [Squads](squads.md) for parallel team coordination, [Playbooks](playbooks.md) for multi-phase workflows.

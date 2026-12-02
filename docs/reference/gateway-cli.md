@@ -5,7 +5,7 @@ Reference for the `euxis-gateway` command family.
 ## Synopsis
 
 ```bash
-euxis-gateway <command> [options]
+euxis gateway <command> [options]
 ```
 
 ## Commands
@@ -15,7 +15,7 @@ euxis-gateway <command> [options]
 Start the Gateway control plane.
 
 ```bash
-euxis-gateway run
+euxis gateway run
 ```
 
 Options:
@@ -29,7 +29,7 @@ Options:
 Show Gateway status.
 
 ```bash
-euxis-gateway status
+euxis gateway status
 ```
 
 ### config
@@ -37,7 +37,7 @@ euxis-gateway status
 Print the resolved Gateway configuration.
 
 ```bash
-euxis-gateway config
+euxis gateway config
 ```
 
 ### sessions
@@ -45,7 +45,7 @@ euxis-gateway config
 List active sessions.
 
 ```bash
-euxis-gateway sessions
+euxis gateway sessions
 ```
 
 ## Config Loading Order

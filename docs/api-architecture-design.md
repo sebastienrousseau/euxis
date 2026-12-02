@@ -1,5 +1,7 @@
 # Euxis API Architecture Design v1.0
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 ## Executive Summary
 
 This document defines a comprehensive API-first architecture for Euxis that exposes the existing 50-agent orchestration framework through modern REST and GraphQL endpoints, while adding enterprise authentication, rate limiting, webhook notifications, and SDKs.
@@ -985,7 +987,7 @@ class EuxisCLIBridge:
 - Shared memory and project storage
 
 **Configuration Migration:**
-```bash
+```text
 # Existing CLI usage (unchanged)
 euxis architect "Design API"
 

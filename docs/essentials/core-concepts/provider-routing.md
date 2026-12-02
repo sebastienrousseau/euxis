@@ -1,5 +1,7 @@
 # Provider Routing
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **How Euxis selects AI providers.**
 
 Euxis uses a default provider plus a fallback chain. You can override per command or per session.
@@ -14,7 +16,7 @@ euxis <agent> "<task>" [provider]
 ```
 
 **Examples:**
-```bash
+```text
 euxis architect "Design the API"              # Uses default (claude)
 euxis architect "Design the API" gemini       # Override to gemini
 euxis debugger "Fix the bug" ollama           # Override to ollama

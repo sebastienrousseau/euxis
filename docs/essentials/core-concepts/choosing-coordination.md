@@ -1,5 +1,7 @@
 # Choosing Coordination Patterns
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 **When to use agents, combos, squads, or playbooks.**
 
 Euxis offers four ways to coordinate work. Each pattern fits different situations.
@@ -21,7 +23,7 @@ Euxis offers four ways to coordinate work. Each pattern fits different situation
 
 **Use when:** You have a focused question or task in one domain.
 
-```bash
+```text
 euxis debugger "Why does this function return null?"
 ```
 
@@ -43,7 +45,7 @@ euxis debugger "Why does this function return null?"
 **Use when:** You need multiple perspectives applied in sequence.
 
 ```bash
-euxis-combo run envision "Design the onboarding flow"
+euxis combo run envision "Design the onboarding flow"
 ```
 
 ### Characteristics
@@ -90,7 +92,7 @@ Final Output
 **Use when:** You need full coverage from multiple specialists at once.
 
 ```bash
-euxis-squad deploy quality "Audit the authentication module"
+euxis squad deploy quality "Audit the authentication module"
 ```
 
 ### Characteristics
@@ -139,7 +141,7 @@ Combined Output
 **Use when:** You have a multi-phase project with distinct stages.
 
 ```bash
-euxis-playbook run zero-to-one "Launch the notification feature"
+euxis playbook run zero-to-one "Launch the notification feature"
 ```
 
 ### Characteristics
@@ -209,13 +211,13 @@ Patterns can nest. A playbook phase can deploy a squad. A squad task can use a c
 
 ```bash
 # Playbook that runs squads
-euxis-playbook run zero-to-one "Launch feature"
+euxis playbook run zero-to-one "Launch feature"
 
 # Squad for one phase
-euxis-squad deploy quality "Phase 3: Verification"
+euxis squad deploy quality "Phase 3: Verification"
 
 # Combo for focused analysis
-euxis-combo run protect "Security review before release"
+euxis combo run protect "Security review before release"
 ```
 
 ---
@@ -224,11 +226,11 @@ euxis-combo run protect "Security review before release"
 
 | Situation | Pattern | Command |
 |-----------|---------|---------|
-| Quick question | Agent | `euxis debugger "..."` |
+| Quick question | Agent | debugger agent: `"..."` |
 | Design refinement | Combo | `euxis-combo run envision "..."` |
 | Security audit | Squad | `euxis-squad deploy quality "..."` |
 | Product launch | Playbook | `euxis-playbook run zero-to-one "..."` |
-| Not sure | Orchestrator | `euxis orchestrator "..."` |
+| Not sure | Orchestrator | orchestrator agent: `"..."` |
 
 ---
 

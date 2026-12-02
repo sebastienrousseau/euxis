@@ -369,8 +369,8 @@ Runs `euxis-kaizen` on a timer with smart change detection. Default interval is 
 
 **Examples:**
 ```bash
-euxis-daemon
-euxis-daemon 900
+euxis daemon
+euxis daemon 900
 ```
 
 **See Also:** [euxis-kaizen](#euxis-kaizen)
@@ -396,10 +396,10 @@ Runs and manages the Gateway control plane for channels, sessions, and WebSocket
 
 **Examples:**
 ```bash
-euxis-gateway run
-euxis-gateway run --bind 0.0.0.0 --port 18789
-euxis-gateway status
-euxis-gateway config
+euxis gateway run
+euxis gateway run --bind 0.0.0.0 --port 18789
+euxis gateway status
+euxis gateway config
 ```
 
 **See Also:** [Gateway Protocol](gateway.md), [Gateway Config](gateway-config.md)
@@ -426,32 +426,28 @@ euxis health --json
 
 ### euxis verify
 
-**Synopsis:** `euxis verify [OPTIONS]`
+**Synopsis:** `euxis verify <bundle> --key=<path-or-base64> [--artifact=<path>]`
 
 **Description:**
-Comprehensive release gate runner. Supports running all gates or specific subsets.
+Checks a signed evidence bundle (`*.sigstore.json`, as `euxis attest`
+writes it) against the signer's Ed25519 public key. The key embedded in
+a bundle is never trusted: `--key` is required. The transparency log is
+not checked.
 
 **Options:**
-- `--all` - Run all checks (default for release)
-- `--bench` - Performance benchmarks only
-- `--branding` - Branding/persona consistency only
-- `--audit` - Security audit only
-- `--platform-gate` - Cross-platform compatibility only
-- `--tests` - Unit test coverage gate only
-- `--docs` - Documentation quality gate only
-- `--legal` - Legal compliance gate only
-- `--strict` - Exit 1 on any failure
-- `--skip-agents` - Skip agent chain analysis
-- `--json` - JSON output
-- `-h, --help` - Show help
+- `--key=<path-or-base64>` - Trusted public key of the signer (required)
+- `--artifact=<path>` - Also check that this file's SHA-256 matches a subject of the statement
+
+**Exit codes:** 0 the signature verifies; 1 `--key` missing or a malformed
+bundle or key; 4 signature, payload type, keyid or digest mismatch.
 
 **Examples:**
 ```bash
-euxis-verify --all
-euxis-verify --docs --json
+euxis verify euxis-evidence.tar.gz.sigstore.json --key=signer.pub
+euxis verify euxis-evidence.tar.gz.sigstore.json --key=signer.pub --artifact=euxis-evidence.tar.gz
 ```
 
-**See Also:** [euxis-verify-all](#euxis-verify-all)
+**See Also:** [euxis verify-all](#euxis-verify-all)
 
 ### euxis verify-all
 
@@ -467,8 +463,8 @@ Canonical sequential verification pipeline. Uses the playbook engine when availa
 
 **Examples:**
 ```bash
-euxis-verify-all "Release readiness for v0.0.19"
-euxis-verify-all "Docs audit" --from-gate 2
+euxis verify-all "Release readiness for v0.0.19"
+euxis verify-all "Docs audit" --from-gate 2
 ```
 
 **See Also:** [euxis-verify](#euxis-verify)
@@ -502,9 +498,9 @@ Cross-platform semantic memory system using vector and graph hybrid storage. Man
 
 **Examples:**
 ```bash
-euxis-cortex remember 'Deployed v0.0.19 to staging, all tests passed' 'gatekeeper' --type episodic
-euxis-cortex recall 'auth token' 5 --hybrid
-euxis-cortex relate 'JWT implementation' auth-module --relation part_of
+euxis cortex remember 'Deployed v0.0.19 to staging, all tests passed' 'gatekeeper' --type episodic
+euxis cortex recall 'auth token' 5 --hybrid
+euxis cortex relate 'JWT implementation' auth-module --relation part_of
 ```
 
 **See Also:** [euxis-graph](#euxis-graph), [euxis-codex](#euxis-codex)
@@ -571,14 +567,12 @@ Multi-agent task coordination using dispatch manifests. Orchestrates parallel an
 
 **Examples:**
 ```bash
-euxis-dispatch manifest.json
-euxis-dispatch release-manifest.json --mode mesh
+euxis dispatch manifest.json
 ```
 
-**Manifest Generation:**
-```bash
-euxis architect 'Analyze repo and output MISSION MANIFEST.' claude > manifest.json
-```
+`dispatch` takes the manifest path and nothing else; the topology comes
+from the manifest. No command writes a manifest for you: write it by
+hand.
 
 **See Also:** [euxis-council](#euxis-council), [euxis-synthesize](#euxis-synthesize)
 
@@ -593,8 +587,8 @@ Agent council management for collaborative decision-making and consensus buildin
 
 **Examples:**
 ```bash
-euxis-council convene security-review
-euxis-council vote proposal-123
+euxis council convene security-review
+euxis council vote proposal-123
 ```
 
 **See Also:** [euxis-dispatch](#euxis-dispatch), [euxis-squad](#euxis-squad)
@@ -614,8 +608,8 @@ Dynamic agent synthesis for creating specialized, temporary agents with scoped c
 
 **Examples:**
 ```bash
-euxis-synthesize compose custom-validator --capabilities validation,testing
-euxis-synthesize dissolve custom-validator
+euxis synthesize compose custom-validator --capabilities validation,testing
+euxis synthesize dissolve custom-validator
 ```
 
 **See Also:** [euxis-dispatch](#euxis-dispatch)
@@ -631,8 +625,8 @@ Squad-based agent group management for coordinated team operations.
 
 **Examples:**
 ```bash
-euxis-squad create security-team
-euxis-squad assign pentester security-team
+euxis squad create security-team
+euxis squad assign pentester security-team
 ```
 
 **See Also:** [euxis-council](#euxis-council), [euxis-dispatch](#euxis-dispatch)
@@ -654,9 +648,9 @@ Comprehensive code quality checks including syntax, style, security, and best pr
 
 **Examples:**
 ```bash
-euxis-lint
-euxis-lint src/ --fix
-euxis-lint --check security
+euxis lint
+euxis lint src/ --fix
+euxis lint --check security
 ```
 
 **See Also:** [euxis certify-readiness](#euxis-certify-readiness), [euxis-audit-run](#euxis-audit-run)
@@ -696,8 +690,8 @@ Executes security, compliance, and quality audits on the codebase.
 
 **Examples:**
 ```bash
-euxis-audit-run security
-euxis-audit-run compliance src/
+euxis audit-run security
+euxis audit-run compliance src/
 ```
 
 **See Also:** [euxis certify-readiness](#euxis-certify-readiness), [euxis-license-check](#euxis-license-check)
@@ -717,8 +711,8 @@ License compliance verification for dependencies and source code.
 
 **Examples:**
 ```bash
-euxis-license-check --scan
-euxis-license-check --report
+euxis license-check --scan
+euxis license-check --report
 ```
 
 **See Also:** [euxis-audit-run](#euxis-audit-run)
@@ -734,8 +728,8 @@ Test infrastructure management and validation. Coordinates test execution across
 
 **Examples:**
 ```bash
-euxis-test-infra run
-euxis-test-infra validate integration
+euxis test-infra run
+euxis test-infra validate integration
 ```
 
 **See Also:** [euxis-verify](#euxis-verify), [euxis-cross-platform-verify](#euxis-cross-platform-verify)
@@ -754,8 +748,8 @@ Cross-platform compatibility verification for Darwin, Linux, and Windows environ
 
 **Examples:**
 ```bash
-euxis-cross-platform-verify
-euxis-cross-platform-verify --platform linux
+euxis cross-platform-verify
+euxis cross-platform-verify --platform linux
 ```
 
 **See Also:** [euxis-test-infra](#euxis-test-infra)
@@ -776,8 +770,8 @@ Performance benchmarking and profiling for system components.
 
 **Examples:**
 ```bash
-euxis-bench
-euxis-bench memory --profile intensive
+euxis bench
+euxis bench memory --profile intensive
 ```
 
 **See Also:** [euxis-optimize](#euxis-optimize)
@@ -793,8 +787,8 @@ Performance optimization recommendations and automatic improvements.
 
 **Examples:**
 ```bash
-euxis-optimize
-euxis-optimize database-queries
+euxis optimize
+euxis optimize database-queries
 ```
 
 **See Also:** [euxis-bench](#euxis-bench)
@@ -810,8 +804,8 @@ Continuous improvement analysis and recommendations for the Euxis system.
 
 **Examples:**
 ```bash
-euxis-kaizen
-euxis-kaizen workflow-efficiency
+euxis kaizen
+euxis kaizen workflow-efficiency
 ```
 
 **See Also:** [euxis-optimize](#euxis-optimize)
@@ -827,8 +821,8 @@ Code polish and cleanup operations for improved readability and maintainability.
 
 **Examples:**
 ```bash
-euxis-polish
-euxis-polish src/agents/
+euxis polish
+euxis polish src/agents/
 ```
 
 **See Also:** [euxis-lint](#euxis-lint)
@@ -844,8 +838,8 @@ Executes predefined sequences of Euxis operations for common workflows.
 
 **Examples:**
 ```bash
-euxis-combo deploy-prep
-euxis-combo full-audit
+euxis combo deploy-prep
+euxis combo full-audit
 ```
 
 **See Also:** [euxis-playbook](#euxis-playbook)
@@ -868,8 +862,8 @@ Message bus operations for inter-agent communication and event coordination.
 
 **Examples:**
 ```bash
-euxis-bus publish deployment-events "Release v1.0 completed"
-euxis-bus subscribe security-alerts
+euxis bus publish deployment-events "Release v1.0 completed"
+euxis bus subscribe security-alerts
 ```
 
 **See Also:** [euxis-playbook](#euxis-playbook), [euxis-hooks](#euxis-hooks)
@@ -890,9 +884,9 @@ Playbook execution engine for standardized operational procedures and incident r
 
 **Examples:**
 ```bash
-euxis-playbook run incident-response
-euxis-playbook list
-euxis-playbook validate security-audit.yml
+euxis playbook run incident-response
+euxis playbook list
+euxis playbook validate security-audit.yml
 ```
 
 **See Also:** [euxis-bus](#euxis-bus), [euxis-loop](#euxis-loop)
@@ -908,8 +902,8 @@ Event loop management for continuous processing and monitoring.
 
 **Examples:**
 ```bash
-euxis-loop start monitoring
-euxis-loop stop background-tasks
+euxis loop start monitoring
+euxis loop stop background-tasks
 ```
 
 **See Also:** [euxis-playbook](#euxis-playbook), [euxis-daemon](#euxis-daemon)
@@ -930,9 +924,9 @@ Git hooks management for automated quality gates and workflow enforcement.
 
 **Examples:**
 ```bash
-euxis-hooks install pre-commit
-euxis-hooks list
-euxis-hooks uninstall pre-push
+euxis hooks install pre-commit
+euxis hooks list
+euxis hooks uninstall pre-push
 ```
 
 **See Also:** [euxis-git-guard](#euxis-git-guard)
@@ -948,8 +942,8 @@ Git operation protection and safety enforcement to prevent destructive actions.
 
 **Examples:**
 ```bash
-euxis-git-guard enable
-euxis-git-guard check-force-push
+euxis git-guard enable
+euxis git-guard check-force-push
 ```
 
 **See Also:** [euxis-hooks](#euxis-hooks)
@@ -1018,8 +1012,8 @@ Deployment operations and environment management.
 
 **Examples:**
 ```bash
-euxis-deploy staging
-euxis-deploy production --confirm
+euxis deploy staging
+euxis deploy production --confirm
 ```
 
 **See Also:** [euxis certify-readiness](#euxis-certify-readiness)
@@ -1040,8 +1034,8 @@ Gateway health can be checked with `api/src/gateway/smoke_test.py`.
 
 **Examples:**
 ```bash
-euxis-sync-docs
-euxis-sync-docs local remote
+euxis sync-docs
+euxis sync-docs local remote
 ```
 
 **See Also:** [euxis-codex](#euxis-codex)

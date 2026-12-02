@@ -1,5 +1,7 @@
 # Codex
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 ## What It Is
 
 The Codex is a template library for common agent tasks. It provides pre-built prompts and reasoning frameworks that agents can reference for consistent, high-quality outputs.
@@ -86,7 +88,7 @@ Each template follows a consistent structure:
 
 Agents can reference templates in their prompts:
 
-```bash
+```text
 euxis architect "Analyze the payment system using the xray framework"
 ```
 

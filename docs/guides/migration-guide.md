@@ -1,5 +1,7 @@
 # Migration Guide
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 This guide provides step-by-step instructions for upgrading between Euxis versions. Each migration section includes breaking changes, new features, configuration updates, and rollback procedures.
 
 ---
@@ -227,12 +229,12 @@ agents = registry.agents
 **Impact:** Provider invocation now requires explicit syntax.
 
 **Before (v0.0.6):**
-```bash
+```text
 euxis architect "Review this code"  # Used default provider
 ```
 
 **After (v0.0.7):**
-```bash
+```text
 euxis architect "Review this code" claude    # Explicit provider
 euxis architect "Review this code" gemini    # Alternative provider
 euxis architect "Review this code" ollama    # Local provider
@@ -249,7 +251,7 @@ The following providers have been removed:
 | Amazon Q | Kiro CLI |
 
 **Update your scripts:**
-```bash
+```text
 # Before
 euxis architect "Task" opencode
 
@@ -526,7 +528,7 @@ python -c "from tui.core.config import ETXConfig; ETXConfig().save()"
 ```
 
 **Solution:**
-```bash
+```text
 # Use supported provider
 euxis architect "Your task" claude
 
@@ -623,7 +625,7 @@ mv ~/.euxis/tui ~/.euxis/tui.disabled
 
 ### Post-Rollback Verification
 
-```bash
+```text
 # 1. Verify version
 cat ~/.euxis/data/agents/registry.json | jq -r '.protocol_version'
 # Expected: 0.0.6
@@ -703,7 +705,7 @@ timeout 5 python -m tui --help || echo "TUI module accessible"
 
 #### Test 3: Agent Execution
 
-```bash
+```text
 # Test core agent
 euxis architect "List 3 design patterns" claude
 
@@ -736,7 +738,7 @@ print('Configuration persistence: OK')
 
 ```bash
 # Dry run a playbook
-euxis-playbook run python "Create a hello world script" --dry-run
+euxis playbook run python "Create a hello world script" --dry-run
 ```
 
 ### Performance Benchmarks

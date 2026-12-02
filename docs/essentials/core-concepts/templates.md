@@ -177,7 +177,7 @@ cp ~/.euxis/config/templates/playbook.json \
 $EDITOR ~/.euxis/config/playbooks/my-workflow.json
 
 # Test with dry run
-euxis-playbook run my-workflow "Test goal" --dry-run
+euxis playbook run my-workflow "Test goal" --dry-run
 ```
 
 ### Create New Pattern
@@ -191,7 +191,7 @@ cp ~/.euxis/config/templates/pattern.md \
 $EDITOR ~/.euxis/config/patterns/MYCAT-001.md
 
 # Validate pattern format
-euxis-lint
+euxis lint
 ```
 
 ## Best Practices

@@ -3,40 +3,27 @@
 #
 #   repos:
 #     - repo: https://github.com/sebastienrousseau/euxis
-#       rev: v0.1.0
+#       rev: v0.0.20
 #       hooks:
 #         - id: euxis-triage
-#         - id: euxis-secrets
+#         - id: euxis-slopsquatting
 
 - id: euxis-triage
   name: euxis triage
-  description: Ultra-fast bounded triage scan (default ~45s wall clock).
+  description: Bounded triage of the repository (45-second agent budget).
   entry: euxis triage .
   language: system
   pass_filenames: false
   stages: [pre-commit]
   require_serial: true
 
-- id: euxis-secrets
-  name: euxis secrets
-  description: Scan staged changes for secrets, API keys, and credentials.
-  entry: euxis secrets --staged
-  language: system
-  pass_filenames: false
-  stages: [pre-commit]
-
-- id: euxis-sbom-gate
-  name: euxis SBOM gate
-  description: Refuse the commit if any lockfile mutation breaks SBOM constraints.
-  entry: euxis sbom-gate
-  language: system
-  pass_filenames: false
-  stages: [pre-push]
-
+# Runs on the whole repository when a dependency manifest changes:
+# the command takes one target, not the list of staged files.
 - id: euxis-slopsquatting
   name: euxis slopsquatting guard
   description: Detect LLM-hallucinated package names in dependency manifests.
-  entry: euxis slopsquatting
+  entry: euxis slopsquatting .
   language: system
+  pass_filenames: false
   files: '(package(-lock)?\.json|requirements.*\.txt|Pipfile\.lock|pyproject\.toml|Cargo\.toml|go\.mod)$'
   stages: [pre-commit]

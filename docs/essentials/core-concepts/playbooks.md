@@ -15,16 +15,16 @@ Playbooks are multi-phase workflows that orchestrate squads sequentially to acco
 
 ```bash
 # Execute full product launch playbook
-euxis-playbook run zero-to-one "Build SaaS dashboard for project management"
+euxis playbook run zero-to-one "Build SaaS dashboard for project management"
 
 # Preview phases without execution
-euxis-playbook run legacy-overhaul "Modernize authentication system" --dry-run
+euxis playbook run legacy-overhaul "Modernize authentication system" --dry-run
 
 # Check playbook progress
-euxis-playbook status current0204-143022
+euxis playbook status current0204-143022
 
 # List available playbooks
-euxis-playbook list
+euxis playbook list
 ```
 
 ## Available Playbooks
@@ -162,13 +162,13 @@ Create `/config/playbooks/my-workflow.json`:
 
 ```bash
 # Run your custom playbook
-euxis-playbook run api-development "User authentication API with OAuth2"
+euxis playbook run api-development "User authentication API with OAuth2"
 
 # Monitor progress
-euxis-playbook status
+euxis playbook status
 
 # View playbook details
-euxis-playbook info api-development
+euxis playbook info api-development
 ```
 
 ## Phase Execution
@@ -192,19 +192,19 @@ euxis-playbook info api-development
 
 ```bash
 # List all playbooks
-euxis-playbook list
+euxis playbook list
 
 # Get playbook details and phases
-euxis-playbook info <playbook-id>
+euxis playbook info <playbook-id>
 
 # Execute with dry run preview
-euxis-playbook run <playbook-id> "<goal>" --dry-run
+euxis playbook run <playbook-id> "<goal>" --dry-run
 
 # Check execution status
-euxis-playbook status [session-id]
+euxis playbook status [session-id]
 
 # View session logs
-euxis-playbook status current0204-143022
+euxis playbook status current0204-143022
 ```
 
 ## Quality Gates
@@ -224,16 +224,16 @@ Non-critical phases (documentation, marketing) may continue with warnings.
 
 ```bash
 # Execute specific playbook
-euxis-playbook run <playbook-id> "<goal>"
+euxis playbook run <playbook-id> "<goal>"
 
 # Preview without execution
-euxis-playbook run <playbook-id> "<goal>" --dry-run
+euxis playbook run <playbook-id> "<goal>" --dry-run
 
 # Override squad mode for all phases
-euxis-playbook run <playbook-id> "<goal>" --mode mesh
+euxis playbook run <playbook-id> "<goal>" --mode mesh
 
 # Status tracking
-euxis-playbook status [session-id]
+euxis playbook status [session-id]
 ```
 
 **See Also**: [Squads](squads.md) for phase execution teams, [Combos](combos.md) for sequential agent chains.

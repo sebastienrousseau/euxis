@@ -54,6 +54,10 @@ auto consume_output_flag(const std::vector<std::string>& args, size_t& i, CiOutp
 auto consume_flag(const std::vector<std::string>& args, size_t& i, ParsedArgs& result)
     -> std::expected<bool, std::string> {
     const auto& flag = args[i];
+    if (flag == "--help" || flag == "-h") {
+        result.help = true;
+        return true;
+    }
     if (std::ranges::find(kPassthroughSwitches, flag) != kPassthroughSwitches.end()) {
         result.passthrough.push_back(flag);
         return true;

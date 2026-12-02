@@ -1,5 +1,7 @@
 # Plugin Registration API
 
+> **Status (2026-12-02):** euxis has no command that runs one named agent. The `euxis <agent> "<task>"` lines on this page show a planned interface and do not run today. Agents run inside `euxis squad deploy`, `euxis combo run` and the verification playbooks behind `euxis check`, `triage` and `review`.
+
 Complete guide for creating and registering custom agents in the Euxis system using the plugin API.
 
 ## Doc: Plugin Registration API Reference
@@ -120,7 +122,7 @@ register_agent_plugin ~/my-plugins/code-optimizer-manifest.json
 
 ### 4. Verify Registration
 
-```bash
+```text
 # Check if the agent is registered
 euxis health | grep code-optimizer
 
@@ -627,7 +629,7 @@ You MUST analyze file system organization and recommend improvements for better 
 \`\`\`bash
 [Safe commands to implement changes]
 \`\`\`
-```
+```text
 
 ## Escalation Protocol
 
@@ -719,7 +721,7 @@ You MUST analyze log files to identify error patterns, performance issues, and o
 ### Next Steps
 - [ ] [Immediate action item]
 - [ ] [Follow-up investigation]
-```
+```text
 
 ## Escalation Protocol
 

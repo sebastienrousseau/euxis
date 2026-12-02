@@ -92,6 +92,59 @@ void print_output_help() {
               << "\n";
 }
 
+void print_check_help() {
+    std::cerr << tr("Verify a repository or target.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis check [target] [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --triage          " << tr("Run fast triage instead of standard verification")
+              << "\n"
+              << "  --standard        " << tr("Force standard mode (default)") << "\n"
+              << "  --forensic        " << tr("Run the most exhaustive verification") << "\n"
+              << "  --enrich          "
+              << tr("Cross-reference SBOM components against OSV.dev and write "
+                    "euxis-vex.openvex.json")
+              << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
+              << "  --ci              " << tr("Emit CI-safe output") << "\n"
+              << "  --run-verifiers   "
+              << tr("Run the repository's own build/test commands (executes its code)") << "\n";
+    print_output_help();
+}
+
+void print_triage_help() {
+    std::cerr << tr("Run a fast bounded triage pass.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis triage [target] [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
+              << "  --ci              " << tr("Emit CI-safe output") << "\n"
+              << "  --run-verifiers   "
+              << tr("Run the repository's own build/test commands (executes its code)") << "\n";
+    print_output_help();
+}
+
+void print_review_help() {
+    std::cerr << tr("Run deeper verification than triage.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis review [target] [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --forensic        " << tr("Run forensic verification") << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
+              << "  --ci              " << tr("Emit CI-safe output") << "\n"
+              << "  --run-verifiers   "
+              << tr("Run the repository's own build/test commands (executes its code)") << "\n";
+    print_output_help();
+}
+
+void print_compare_help() {
+    std::cerr << tr("Compare triage and standard verification on the same target.") << "\n\n"
+              << tr("Usage:") << "\n"
+              << "  euxis compare <target> [options]\n\n"
+              << tr("Options:") << "\n"
+              << "  --policy [path]   " << tr("Apply policy evaluation") << "\n";
+}
+
 /// Run the playbook, then the CI outputs the flags asked for.
 auto run_surface(Context& ctx, std::string_view command, const std::string& mode,
                  const ParsedArgs& parsed) -> int {
@@ -109,35 +162,14 @@ auto run_surface(Context& ctx, std::string_view command, const std::string& mode
 
 int cmd_check(Context& ctx, const std::vector<std::string>& args) {
     // euxis check [target] [--triage|--standard|--forensic] [--enrich] [--policy [path]] [--ci]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Verify a repository or target.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis check [target] [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --triage          "
-                      << tr("Run fast triage instead of standard verification") << "\n"
-                      << "  --standard        " << tr("Force standard mode (default)") << "\n"
-                      << "  --forensic        " << tr("Run the most exhaustive verification")
-                      << "\n"
-                      << "  --enrich          "
-                      << tr("Cross-reference SBOM components against OSV.dev and write "
-                            "euxis-vex.openvex.json")
-                      << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
-                      << "  --ci              " << tr("Emit CI-safe output") << "\n"
-                      << "  --run-verifiers   "
-                      << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n";
-            print_output_help();
-            return 0;
-        }
-    }
-
     const auto [mode, enrich] = check_mode(args);
     auto parsed = parse_common(args, {"--triage", "--standard", "--forensic", "--enrich"});
     if (!parsed)
         return usage_error("check", parsed.error());
+    if (parsed->help) {
+        print_check_help();
+        return 0;
+    }
     if (enrich) {
         run_enrichment(parsed->target);
     }
@@ -148,25 +180,14 @@ int cmd_check(Context& ctx, const std::vector<std::string>& args) {
 
 int cmd_triage(Context& ctx, const std::vector<std::string>& args) {
     // euxis triage [target] [--policy [path]] [--ci]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Run a fast bounded triage pass.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis triage [target] [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
-                      << "  --ci              " << tr("Emit CI-safe output") << "\n"
-                      << "  --run-verifiers   "
-                      << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n";
-            print_output_help();
-            return 0;
-        }
-    }
 
     auto parsed = parse_common(args);
     if (!parsed)
         return usage_error("triage", parsed.error());
+    if (parsed->help) {
+        print_triage_help();
+        return 0;
+    }
     return run_surface(ctx, "triage", "flash", *parsed);
 }
 
@@ -174,22 +195,6 @@ int cmd_triage(Context& ctx, const std::vector<std::string>& args) {
 
 int cmd_review(Context& ctx, const std::vector<std::string>& args) {
     // euxis review [target] [--forensic] [--policy [path]] [--ci]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Run deeper verification than triage.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis review [target] [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --forensic        " << tr("Run forensic verification") << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n"
-                      << "  --ci              " << tr("Emit CI-safe output") << "\n"
-                      << "  --run-verifiers   "
-                      << tr("Run the repository's own build/test commands (executes its code)")
-                      << "\n";
-            print_output_help();
-            return 0;
-        }
-    }
 
     std::string mode = "standard";
     for (const auto& a : args) {
@@ -199,6 +204,10 @@ int cmd_review(Context& ctx, const std::vector<std::string>& args) {
     auto parsed = parse_common(args, {"--forensic"});
     if (!parsed)
         return usage_error("review", parsed.error());
+    if (parsed->help) {
+        print_review_help();
+        return 0;
+    }
     return run_surface(ctx, "review", mode, *parsed);
 }
 
@@ -206,20 +215,14 @@ int cmd_review(Context& ctx, const std::vector<std::string>& args) {
 
 int cmd_compare(Context& ctx, const std::vector<std::string>& args) {
     // euxis compare <target> [--policy [path]]
-    for (const auto& a : args) {
-        if (a == "--help" || a == "-h") {
-            std::cerr << tr("Compare triage and standard verification on the same target.") << "\n\n"
-                      << tr("Usage:") << "\n"
-                      << "  euxis compare <target> [options]\n\n"
-                      << tr("Options:") << "\n"
-                      << "  --policy [path]   " << tr("Apply policy evaluation") << "\n";
-            return 0;
-        }
-    }
 
     auto parsed = parse_common(args);
     if (!parsed)
         return usage_error("compare", parsed.error());
+    if (parsed->help) {
+        print_compare_help();
+        return 0;
+    }
     if (parsed->outputs.requested())
         return usage_error("compare", "--sarif, --sbom, --evidence and --fail-on belong to check");
     if (parsed->target.empty()) {

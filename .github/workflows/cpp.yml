@@ -73,6 +73,10 @@ jobs:
         run: make cpp-build
       - name: Test
         run: make cpp-test
+      # Every euxis command line in the docs, templates and hooks names a
+      # real command, and those of the strict commands parse.
+      - name: Documented command lines run
+        run: python3 scripts/architecture/check_documented_flags.py --cli build/cmake-build/apps/cli/euxis-cli
       - name: Benchmark
         run: make cpp-bench
       - name: Upload benchmark results

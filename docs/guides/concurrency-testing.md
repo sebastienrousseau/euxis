@@ -147,7 +147,7 @@ The test suite includes built-in verification commands:
 
 ```bash
 # Verify all tests pass
-euxis-test-infra verify-concurrency
+euxis test-infra verify-concurrency
 
 # Command that returns exit 0 on success
 python3 -m pytest tests/test_deterministic_concurrency.py -q --tb=no

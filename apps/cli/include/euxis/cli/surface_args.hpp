@@ -19,6 +19,7 @@ struct ParsedArgs {
     std::string target;
     std::vector<std::string> passthrough;
     CiOutputs outputs;
+    bool help{false};  ///< --help or -h, honoured once the rest parses
 };
 
 /// Parse args; flags in `mode_flags` are accepted and left to the
