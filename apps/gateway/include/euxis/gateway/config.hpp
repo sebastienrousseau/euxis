@@ -19,7 +19,7 @@ struct TimeoutConfig {
 struct GatewayConfig {
     int port{8080};
     int ws_port{8081};
-    std::string host{"0.0.0.0"};
+    std::string host{"127.0.0.1"};  // loopback: put a proxy in front to expose it
     TimeoutConfig timeouts;
     nlohmann::json raw;
 

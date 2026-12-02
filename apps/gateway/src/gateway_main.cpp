@@ -1,6 +1,6 @@
-#include "euxis/gateway/main_entry.hpp"
-
+#include "euxis/gateway/auth.hpp"
 #include "euxis/gateway/config.hpp"
+#include "euxis/gateway/main_entry.hpp"
 #include "euxis/gateway/server.hpp"
 
 #include <cstdlib>
@@ -43,6 +43,10 @@ int gateway_main(int argc, char* argv[], bool start_server) {
     }
 
     auto config = GatewayConfig::load_from_file(resolved.string());
+    if (auto problem = auth_token_problem(configured_auth_token(config.raw))) {
+        std::cerr << "error: " << *problem << "; refusing to start the gateway\n";
+        return 1;
+    }
     if (!start_server) {
         return 0;
     }

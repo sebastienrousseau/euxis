@@ -1292,12 +1292,6 @@
       "halstead_difficulty": 30.4,
       "length": 33
     },
-    "apps/gateway/src/gateway_main.cpp::euxis::gateway::gateway_main( int argc , char * argv [ ] , bool start_server)": {
-      "ccn": 8,
-      "cognitive": 12,
-      "halstead_difficulty": 30.41,
-      "length": 41
-    },
     "apps/gateway/src/mcp.cpp::euxis::gateway::McpHost::handle_request( const nlohmann :: json & request)": {
       "ccn": 12,
       "cognitive": 10,
@@ -1327,18 +1321,6 @@
       "cognitive": 15,
       "halstead_difficulty": 27.68,
       "length": 38
-    },
-    "apps/gateway/src/server.cpp::euxis::gateway::GatewayServer::setup_ws_handlers()": {
-      "ccn": 12,
-      "cognitive": 18,
-      "halstead_difficulty": 28.89,
-      "length": 58
-    },
-    "apps/gateway/src/websocket.cpp::euxis::gateway::WebSocketHub::start()": {
-      "ccn": 8,
-      "cognitive": 26,
-      "halstead_difficulty": 23.2,
-      "length": 49
     },
     "apps/gateway/tests/test_server.cpp::euxis::gateway::TEST_F( GatewayServerTest , StartAndStopWithClient)": {
       "ccn": 2,

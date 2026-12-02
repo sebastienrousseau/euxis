@@ -1,6 +1,6 @@
 # Gateway Auth
 
-Guidance for authenticating against the Euxis Gateway in v0.0.19.
+Guidance for authenticating against the Euxis Gateway.
 
 ## Default Mode
 
@@ -8,7 +8,9 @@ The Gateway defaults to `token` authentication.
 
 ## Token Auth
 
-Token auth expects a shared secret token provided by the Gateway configuration.
+Token auth expects a shared secret token provided by the Gateway
+configuration (`gateway.auth.token.value`, at least 16 characters). The
+gateway refuses to start without one.
 
 ### Client Usage
 
@@ -18,7 +20,16 @@ Send the token as a WebSocket header:
 Authorization: Bearer <token>
 ```
 
-HTTP endpoints (health, sessions, approvals, automation, canvas, voice) use the same Authorization header.
+A WebSocket client is checked when it connects: without a valid token
+the connection is closed (code 4401) before any of its messages is
+handled. A browser's `Origin` (`http://`, `https://` or `null`) must also
+be listed in `gateway.allowed_origins`, so a web page elsewhere cannot
+open a connection with a user's credentials. Messages over 1 MiB close
+the connection (code 1009).
+
+HTTP endpoints (sessions, approvals, automation, canvas, voice) use the
+same Authorization header; `/health` and `/ready` need none. Request
+bodies over the size limit are refused before they are read.
 
 ### WebChat Usage
 

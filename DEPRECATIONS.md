@@ -46,3 +46,20 @@ also a global flag, which the CLI strips before any command runs, so
 
 **What to do:** use `--sarif <path>` for SARIF and `--ci` for the
 verdict as JSON on stdout. There is no autofix.
+
+### The gateway binds loopback and needs a real token
+
+The gateway bound `0.0.0.0` by default and, without a configured token,
+accepted any WebSocket client. It now binds `127.0.0.1` (and reads
+`gateway.bind` and `gateway.port`, the documented keys, which it
+ignored), refuses to start unless `gateway.auth.token.value` is at least
+16 characters and not an unexpanded `${...}` placeholder, checks the
+token when a WebSocket client connects instead of in each message, and
+refuses browser origins not listed in `gateway.allowed_origins`.
+
+**What to do:** set a real token (for example
+`openssl rand -hex 32`); send it as `Authorization: Bearer <token>` when
+opening the WebSocket (or `?token=` with `allow_query_param`), not in
+messages; set `gateway.bind` or `host` to expose the gateway, behind a
+TLS proxy; list web origins that must connect in
+`gateway.allowed_origins`.

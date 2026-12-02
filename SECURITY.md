@@ -67,9 +67,9 @@ one is welcome.
 - Skills run directly, outside any sandbox, when nsjail is not installed,
   even if a sandbox policy is set. Under nsjail, a `deny_all` network
   policy still leaves the host network reachable.
-- The gateway binds `0.0.0.0` over plain HTTP by default and accepts
-  WebSocket clients without a token when none is configured. Bind it to
-  `127.0.0.1` or put it behind an authenticating proxy.
+- The gateway speaks plain HTTP and WebSocket, with no rate limit or
+  connection cap. It binds `127.0.0.1` and requires a token by default;
+  to expose it, put a TLS-terminating, rate-limiting proxy in front.
 - Agents read the scanned repository: its text is in their prompts and
   they open its files with read-only tools (claude: Read, Grep, Glob;
   gemini in plan mode; opencode's plan agent; aider in dry-run). Text
