@@ -8,7 +8,7 @@
 
 Characters are counted, not bytes. Merge commits are skipped (GitHub
 writes their subject, "Merge pull request #N from ..."), and so are
-commits by bot accounts such as Dependabot, as in the branding check.
+commits by bot accounts such as Dependabot, which write their own.
 A missing or all-zero base (a new branch) checks the head commit only.
 A base the clone does not have (GitHub's "before" after a force-push)
 is replaced by the merge-base with origin/main, or the head alone.

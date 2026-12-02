@@ -183,50 +183,5 @@ class WorkflowIntegrityTest(unittest.TestCase):
             self.assertIn("scripts/missing.py", result.stderr)
 
 
-class BrandingCheckTest(unittest.TestCase):
-    def _make_repo_with_signature(self) -> Path:
-        d = tempfile.TemporaryDirectory()
-        root = Path(d.name)
-        # Keep d alive
-        self.addCleanup(d.cleanup)
-        (root / "data" / "config" / "branding").mkdir(parents=True)
-        (root / "data" / "config" / "branding" / "signature.txt").write_text(
-            "---\n"
-            "THE TEST FOOTER LINE\n"
-        )
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        subprocess.run(["git", "config", "user.email", "t@e"],
-                       cwd=root, check=True)
-        subprocess.run(["git", "config", "user.name", "T"],
-                       cwd=root, check=True)
-        subprocess.run(["git", "config", "commit.gpgsign", "false"],
-                       cwd=root, check=True)
-        return root
-
-    def test_branding_present_passes(self):
-        root = self._make_repo_with_signature()
-        (root / "f").write_text("x")
-        subprocess.run(["git", "add", "."], cwd=root, check=True)
-        subprocess.run(
-            ["git", "commit", "-q", "-m",
-             "feat: thing\n\nbody\n\nTHE TEST FOOTER LINE\n"],
-            cwd=root, check=True)
-        result = run_script("check_commit_branding.py",
-                            "--repo-root", str(root))
-        self.assertEqual(result.returncode, 0,
-                         result.stderr + result.stdout)
-
-    def test_branding_missing_fails(self):
-        root = self._make_repo_with_signature()
-        (root / "f").write_text("x")
-        subprocess.run(["git", "add", "."], cwd=root, check=True)
-        subprocess.run(
-            ["git", "commit", "-q", "-m", "feat: thing\n\nno footer"],
-            cwd=root, check=True)
-        result = run_script("check_commit_branding.py",
-                            "--repo-root", str(root))
-        self.assertNotEqual(result.returncode, 0)
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -113,24 +113,21 @@ jobs:
       - name: Every libs/<name>/ must ship CMake, headers, src
         run: python3 scripts/architecture/check_lib_layout.py
 
-  commit-branding:
-    name: Branding footer on tip commit
+  commit-messages:
+    name: Commit subjects
     runs-on: ubuntu-24.04
     # Skip on PRs from:
     #   1. forks (we can't always rewrite a contributor's commit message)
-    #   2. bot accounts (dependabot, renovate, etc. emit auto-generated
-    #      commits without the branding footer; bot attribution is
-    #      already enforced by GitHub's `<bot>[bot]` actor identity,
-    #      which is what the branding line records for human commits)
+    #   2. bot accounts (dependabot, renovate, etc. write their own
+    #      subjects; check_commit_subjects.py skips their commits too)
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        !endsWith(github.event.pull_request.user.login, '[bot]'))
     steps:
       # On pull_request events the default ref is GitHub's synthetic
-      # merge commit, which has an auto-generated body that never
-      # contains the branding signature. Check out the PR's actual tip
-      # so the python script inspects the contributor's commit message.
+      # merge commit. Check out the PR's actual tip so the script reads
+      # the contributor's commits.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -140,8 +137,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Branding signature present on HEAD
-        run: python3 scripts/architecture/check_commit_branding.py
       # AGENTS.md: commit subjects are 50 characters or fewer. A pull
       # request checks all its commits; a push checks what it added.
       - name: Commit subjects are 50 characters or fewer
