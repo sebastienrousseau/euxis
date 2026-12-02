@@ -275,7 +275,7 @@
     "apps/cli/src/cmd/fleet.cpp::euxis::cli::cmd::cmd_playbook( Context & ctx , const std :: vector<std::string> & args)": {
       "ccn": 386,
       "cognitive": 769,
-      "halstead_difficulty": 114.5,
+      "halstead_difficulty": 114.41,
       "length": 1478
     },
     "apps/cli/src/cmd/fleet.cpp::euxis::cli::cmd::cmd_squad( Context & ctx , const std :: vector<std::string> & args)": {
@@ -399,10 +399,10 @@
       "length": 160
     },
     "apps/cli/src/cmd/lifecycle.cpp::euxis::cli::cmd::cmd_self( Context & ctx , const std :: vector<std::string> & args)": {
-      "ccn": 38,
-      "cognitive": 80,
-      "halstead_difficulty": 67.96,
-      "length": 176
+      "ccn": 34,
+      "cognitive": 64,
+      "halstead_difficulty": 62.0,
+      "length": 161
     },
     "apps/cli/src/cmd/lifecycle.cpp::euxis::cli::cmd::cmd_uninstall( Context & ctx , const std :: vector<std::string> & args)": {
       "ccn": 27,
@@ -551,7 +551,7 @@
     "apps/cli/src/cmd/specialized.cpp::euxis::cli::cmd::cmd_tui_ex( Context & ctx , const std :: vector<std::string> & args , std :: istream & input)": {
       "ccn": 59,
       "cognitive": 113,
-      "halstead_difficulty": 70.46,
+      "halstead_difficulty": 69.91,
       "length": 220
     },
     "apps/cli/src/cmd/specialized.cpp::euxis::cli::cmd::cmd_voice_ex( Context & ctx , const std :: vector<std::string> & args , std :: istream & input)": {
@@ -624,7 +624,7 @@
       "ccn": 20,
       "cognitive": 28,
       "halstead_difficulty": 40.66,
-      "length": 149
+      "length": 148
     },
     "apps/cli/src/cmd/vulndb.cpp::euxis::cli::cmd::run_query( const std :: vector<std::string> & args)": {
       "ccn": 20,
@@ -2163,7 +2163,7 @@
     "apps/cli/src/cmd/fleet.cpp": 3194,
     "apps/cli/src/cmd/infra.cpp": 540,
     "apps/cli/src/cmd/knowledge.cpp": 620,
-    "apps/cli/src/cmd/lifecycle.cpp": 919,
+    "apps/cli/src/cmd/lifecycle.cpp": 915,
     "apps/cli/src/cmd/scan.cpp": 769,
     "apps/cli/src/cmd/specialized.cpp": 1351,
     "apps/cli/src/cmd/system.cpp": 703,

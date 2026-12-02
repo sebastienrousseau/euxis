@@ -110,7 +110,7 @@ TEST(SarifTaxa, ResultCarriesStableFingerprint) {
     auto json = findings_to_sarif({make_finding_with_cwe()});
     const auto& result = json["runs"][0]["results"][0];
     ASSERT_TRUE(result.contains("fingerprints"));
-    EXPECT_EQ(result["fingerprints"]["euxis.stable.v1"], "0123456789abcdef0123456789abcdef");
+    EXPECT_EQ(result["fingerprints"]["euxis.stable.v2"], "0123456789abcdef0123456789abcdef");
     ASSERT_TRUE(result.contains("partialFingerprints"));
 }
 

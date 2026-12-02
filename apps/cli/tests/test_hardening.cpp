@@ -4,6 +4,7 @@
 #include "euxis/cli/lsp_bridge.hpp"
 #include "euxis/cli/pii_filter.hpp"
 #include "euxis/cli/sarif.hpp"
+#include "euxis/version.hpp"
 
 #include <euxis/bridge/policy.hpp>
 
@@ -423,7 +424,7 @@ TEST(DocTest, ManPageExists) {
         std::ifstream f(man_path);
         std::string content((std::istreambuf_iterator<char>(f)),
                             std::istreambuf_iterator<char>());
-        EXPECT_NE(content.find("v0.0.19"), std::string::npos);
+        EXPECT_NE(content.find(EUXIS_VERSION_TAG), std::string::npos);
         EXPECT_NE(content.find("certify"), std::string::npos);
         EXPECT_NE(content.find("system"), std::string::npos);
     }

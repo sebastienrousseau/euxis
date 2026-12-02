@@ -256,7 +256,7 @@ int cmd_attest(Context& /*ctx*/, const std::vector<std::string>& argv) {
         {"host", "euxis-cli"},
     };
     prov.run_details.metadata.invocation_id = random_invocation_id();
-    prov.run_details.builder.version["euxis"] = "0.1.0";
+    prov.run_details.builder.version["euxis"] = EUXIS_VERSION;
 
     auto stmt = euxis::attest::make_provenance_statement(subj, prov);
 

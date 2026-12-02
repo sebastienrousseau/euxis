@@ -80,9 +80,6 @@ target_include_directories(euxis-cli-lib PUBLIC
 # circuits when a result is already cached) and guarantees the target
 # resolves at this scope.
 find_package(SQLite3 REQUIRED)
-# The version recorded in evidence packs (metadata.json).
-target_compile_definitions(euxis-cli-lib PRIVATE EUXIS_CLI_VERSION="${CMAKE_PROJECT_VERSION}")
-
 target_link_libraries(euxis-cli-lib PUBLIC
   euxis-core-cpp
   euxis-bridge-cpp
@@ -156,6 +153,7 @@ add_executable(euxis-cli-cpp_tests
   tests/test_ci_env.cpp
   tests/test_provider_cli.cpp
   tests/test_secret_file.cpp
+  tests/test_version.cpp
   tests/test_cmd_vulndb.cpp
   tests/test_chat_widget.cpp
   tests/test_cmd_certify.cpp

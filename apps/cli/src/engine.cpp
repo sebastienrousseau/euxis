@@ -21,6 +21,7 @@
 #include "euxis/cli/exit_codes.hpp"
 #include "euxis/cli/i18n.hpp"
 #include "euxis/cli/terminal.hpp"
+#include "euxis/version.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -36,7 +37,7 @@ using euxis::cli::i18n::tr;
 
 namespace {
 
-constexpr auto kVersion = "v0.0.19";
+constexpr auto kVersion = euxis::kVersionTag;
 
 } // namespace
 

@@ -6,6 +6,7 @@
 #include "euxis/cli/verdict_exit.hpp"
 #include "euxis/sbom/cyclonedx.hpp"
 #include "euxis/sca/scanner.hpp"
+#include "euxis/version.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -61,7 +62,7 @@ auto metadata(const RunInfo& run, Severity threshold, const Produced& produced, 
     -> std::string {
     const nlohmann::json meta{
         {"tool", "euxis"},
-        {"version", EUXIS_CLI_VERSION},
+        {"version", EUXIS_VERSION},
         {"command", run.command},
         {"mode", run.mode},
         {"target", run.target.empty() ? "." : run.target},

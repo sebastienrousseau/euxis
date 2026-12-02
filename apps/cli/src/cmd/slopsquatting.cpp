@@ -192,7 +192,7 @@ int cmd_slopsquatting(Context& /*ctx*/, const std::vector<std::string>& argv) {
 
     // Output.
     if (!a.sarif_output.empty()) {
-        auto json = findings_to_sarif(findings, "0.1.0");
+        auto json = findings_to_sarif(findings, EUXIS_VERSION);
         std::ofstream out(a.sarif_output);
         if (!out.is_open()) {
             std::println(stderr,

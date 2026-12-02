@@ -1,11 +1,14 @@
 #include "euxis/gateway/mcp.hpp"
-#include "euxis/gateway/state.hpp"
+
 #include "euxis/crypto/ed25519.hpp"
+#include "euxis/gateway/state.hpp"
+#include "euxis/version.hpp"
+
+#include <spdlog/spdlog.h>
 
 #include <chrono>
-#include <spdlog/spdlog.h>
-#include <sstream>
 #include <iomanip>
+#include <sstream>
 
 namespace euxis::gateway {
 
@@ -106,9 +109,9 @@ auto McpHost::handle_initialize(const nlohmann::json& req) -> nlohmann::json {
     initialized_ = true;
     nlohmann::json result = {
         {"protocolVersion", protocol_version_},
-        {"capabilities", {{"tools", {{"listChanged", true}}},
-                          {"resources", {{"listChanged", true}}}}},
-        {"serverInfo", {{"name", "euxis-gateway"}, {"version", "0.0.3"}}},
+        {"capabilities",
+         {{"tools", {{"listChanged", true}}}, {"resources", {{"listChanged", true}}}}},
+        {"serverInfo", {{"name", "euxis-gateway"}, {"version", EUXIS_VERSION}}},
     };
     return make_result(req.value("id", nlohmann::json(nullptr)), result);
 }

@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.28)
 project(euxis VERSION 0.0.19 LANGUAGES CXX)
 
+# euxis::kVersion: the one version the code reports (SARIF, --version,
+# evidence packs, provenance) comes from project(VERSION) above.
+configure_file(cmake/version.hpp.in ${CMAKE_BINARY_DIR}/generated/euxis/version.hpp @ONLY)
+include_directories(${CMAKE_BINARY_DIR}/generated)
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

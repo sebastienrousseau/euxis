@@ -335,7 +335,7 @@ auto compute_ruleset_hash(const ScanArgs& args,
                           const std::vector<euxis::scan::RulePack>& packs)
     -> std::string {
     euxis::cache::Hasher h;
-    h.update(std::string_view{"v0.0.3"});
+    h.update(euxis::kVersion);  // a new release invalidates the cache
     h.update(std::string_view{args.run_taint ? "taint" : "no-taint"});
     h.update(std::string_view{args.run_reach ? "reach" : "no-reach"});
     h.update(std::string_view{args.run_ensemble ? "ensemble" : "no-ensemble"});
@@ -399,10 +399,10 @@ auto scan_file_compute(const std::filesystem::path& file,
         if (content_hash) {
             content_hash_str = *content_hash;
             euxis::cache::KeyInputs k{
-                .file         = file,
+                .file = file,
                 .content_hash = content_hash_str,
                 .ruleset_hash = ruleset_hash,
-                .tool_version = "0.0.3",
+                .tool_version = EUXIS_VERSION,
             };
             auto cached = cache->get(euxis::cache::compose_key(k));
             if (cached && *cached) {
@@ -462,10 +462,10 @@ auto scan_file_compute(const std::filesystem::path& file,
     // ---- Cache store for next time ----------------------------------
     if (args.use_cache && cache != nullptr && !content_hash_str.empty()) {
         euxis::cache::KeyInputs k{
-            .file         = file,
+            .file = file,
             .content_hash = content_hash_str,
             .ruleset_hash = ruleset_hash,
-            .tool_version = "0.0.3",
+            .tool_version = EUXIS_VERSION,
         };
         euxis::cache::CacheEntry e;
         e.findings_json = serialize_findings(out.findings);
@@ -696,7 +696,7 @@ auto write_sarif(const ScanContext& ctx, const ScanArgs& a) -> bool {
     std::ofstream out(a.sarif_output);
     if (!out.is_open())
         return false;
-    out << findings_to_sarif(ctx.findings, "0.0.3").dump(2) << "\n";
+    out << findings_to_sarif(ctx.findings).dump(2) << "\n";
     return true;
 }
 

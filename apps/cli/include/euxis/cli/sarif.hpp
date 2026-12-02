@@ -7,11 +7,13 @@
 /// as per the 2025-12-11 CISA release and the 2025-11 OWASP release.
 #pragma once
 
+#include "euxis/security/finding.hpp"
+#include "euxis/version.hpp"
+
 #include <nlohmann/json.hpp>
+
 #include <string>
 #include <vector>
-
-#include "euxis/security/finding.hpp"
 
 namespace euxis::cli {
 
@@ -30,16 +32,16 @@ struct SarifFinding {
 
 /// Convert legacy verdict findings to SARIF v2.1.0 JSON.
 /// Preserved for back-compat with the agent-driven verification path.
-[[nodiscard]] auto findings_to_sarif(
-    const std::vector<SarifFinding>& findings,
-    const std::string& tool_version = "0.0.19") -> nlohmann::json;
+[[nodiscard]] auto findings_to_sarif(const std::vector<SarifFinding>& findings,
+                                     const std::string& tool_version = std::string{euxis::kVersion})
+    -> nlohmann::json;
 
 /// Convert the canonical Finding type to SARIF v2.1.0 JSON, including
 /// `taxonomies` entries for CWE Top 25:2025 and OWASP Top 10:2025, and
 /// `fixes[]` blocks for any deterministic codemods.
-[[nodiscard]] auto findings_to_sarif(
-    const std::vector<euxis::security::Finding>& findings,
-    const std::string& tool_version = "0.0.19") -> nlohmann::json;
+[[nodiscard]] auto findings_to_sarif(const std::vector<euxis::security::Finding>& findings,
+                                     const std::string& tool_version = std::string{euxis::kVersion})
+    -> nlohmann::json;
 
 /// Parse agent evidence output to extract SarifFinding objects.
 /// Attempts to extract file paths and line numbers from findings text.
