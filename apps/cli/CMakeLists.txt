@@ -49,6 +49,7 @@ add_library(euxis-cli-lib STATIC
   src/agent_mcp_context.cpp
   src/certification.cpp
   src/certification_fs.cpp
+  src/certification_commits.cpp
   src/playbook_schema.cpp
   src/sarif.cpp
   src/autofix.cpp
@@ -185,6 +186,7 @@ add_executable(euxis-cli-cpp_tests
   tests/test_verdict.cpp
   tests/test_playbook_schema.cpp
   tests/test_certification.cpp
+  tests/test_certification_commits.cpp
   tests/test_hardening.cpp
   tests/test_sarif.cpp
 )

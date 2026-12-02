@@ -110,12 +110,6 @@
       "halstead_difficulty": 31.45,
       "length": 43
     },
-    "apps/cli/src/certification.cpp::euxis::cli::certification::detail::gate_commit_signing( const fs :: path & target , int window , const std :: string & since_ref , bool strict)": {
-      "ccn": 10,
-      "cognitive": 13,
-      "halstead_difficulty": 37.1,
-      "length": 51
-    },
     "apps/cli/src/certification.cpp::euxis::cli::certification::detail::gate_docs_accuracy( const fs :: path & target , const std :: vector<std::string> & known_commands)": {
       "ccn": 24,
       "cognitive": 43,
@@ -2129,7 +2123,7 @@
   },
   "files": {
     "apps/cli/src/auth_profile_store.cpp": 570,
-    "apps/cli/src/certification.cpp": 1143,
+    "apps/cli/src/certification.cpp": 1093,
     "apps/cli/src/cmd/fleet.cpp": 3194,
     "apps/cli/src/cmd/infra.cpp": 540,
     "apps/cli/src/cmd/knowledge.cpp": 620,
