@@ -620,7 +620,7 @@ auto execute_scan(ScanContext& ctx, const ScanArgs& a) -> std::expected<void, st
     for (const auto& rf : a.rule_files) {
         auto pack = euxis::scan::load_rules_file(rf);
         if (!pack)
-            return std::unexpected(rf.string() + ": " + pack.error().message);
+            return std::unexpected(euxis::scan::describe(pack.error()));
         ctx.packs.push_back(std::move(*pack));
     }
     if (a.use_cache)

@@ -176,6 +176,54 @@ TEST(Loader, MalformedYamlIsAnError) {
     EXPECT_FALSE(pack.has_value());
 }
 
+// WP-M1.5: a rule that cannot be honoured fails the load, naming the
+// rule and the line, instead of loading as a pattern that never (or
+// always) matches.
+struct BadRule {
+    const char* name;
+    const char* yaml;
+    const char* message;
+    int line;
+};
+
+class LoaderFailsClosed : public ::testing::TestWithParam<BadRule> {};
+
+TEST_P(LoaderFailsClosed, NamesTheRuleAndTheLine) {
+    auto loaded = load_rules_yaml(GetParam().yaml);
+    ASSERT_FALSE(loaded) << GetParam().name;
+    EXPECT_NE(loaded.error().message.find(GetParam().message), std::string::npos)
+        << loaded.error().message;
+    EXPECT_NE(loaded.error().message.find("'bad'"), std::string::npos) << loaded.error().message;
+    EXPECT_EQ(loaded.error().line, GetParam().line) << loaded.error().message;
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Cases, LoaderFailsClosed,
+    ::testing::Values(
+        BadRule{"unknown language",
+                "rules:\n  - id: bad\n    message: m\n    languages: [python, klingon]\n    "
+                "pattern: x\n",
+                "unknown language 'klingon'", 4},
+        BadRule{"empty pattern", "rules:\n  - id: bad\n    message: m\n    pattern: \"\"\n",
+                "empty", 4},
+        BadRule{"pattern is a map",
+                "rules:\n  - id: bad\n    message: m\n    pattern:\n      a: b\n", "must be text",
+                5},
+        BadRule{"no pattern", "rules:\n  - id: bad\n    message: m\n", "no pattern", 2},
+        BadRule{"empty patterns", "rules:\n  - id: bad\n    message: m\n    patterns: []\n",
+                "non-empty list", 4},
+        BadRule{"metavariable",
+                "rules:\n  - id: bad\n    message: m\n    patterns:\n      - pattern: x\n      - "
+                "metavariable-regex: {metavariable: $X, regex: y}\n",
+                "metavariable", 6}),
+    [](const auto& param_info) {
+        std::string name = param_info.param.name;
+        for (auto& c : name)
+            if (c == ' ')
+                c = '_';
+        return name;
+    });
+
 TEST(Loader, UnknownSeverityFallsBackToWarning) {
     // Forgiving: rule with unknown severity still loads, just at
     // the default. The id/message are real; severity falls through.

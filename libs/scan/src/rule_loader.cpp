@@ -3,8 +3,8 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
-
 #include <yaml-cpp/yaml.h>
 
 namespace euxis::scan {
@@ -23,26 +23,42 @@ auto scalar_or_empty(const YAML::Node& node, const std::string& key)
     }
 }
 
-/// Build a Pattern from one YAML node. Supports either a bare
-/// scalar (literal), or a mapping with `pattern` / `patterns` /
-/// `pattern-either` keys.
+/// A rule that cannot be honoured, at the YAML line of `at`. Thrown
+/// while building one rule and turned into a LoadError by the loader.
+struct RuleError : std::runtime_error {
+    int line;
+    RuleError(const std::string& message, const YAML::Node& at)
+        : std::runtime_error(message), line(at ? static_cast<int>(at.Mark().line) + 1 : 0) {}
+    RuleError(const std::string& message, int at_line)
+        : std::runtime_error(message), line(at_line) {}
+};
+
 auto build_pattern_from_node(const YAML::Node& node) -> Pattern;
 
-/// Collect a Composite/Alternation operand list from a sequence
-/// node. Each entry may be a scalar (treated as literal) or a
-/// mapping that nests further patterns.
-auto build_pattern_list(const YAML::Node& seq) -> std::vector<Pattern> {
-    std::vector<Pattern> out;
-    if (!seq || !seq.IsSequence()) return out;
-    out.reserve(seq.size());
-    for (const auto& entry : seq) {
-        out.push_back(build_pattern_from_node(entry));
-    }
-    return out;
+/// `pattern: <text>`: a non-empty scalar.
+auto literal(const YAML::Node& node) -> Pattern {
+    if (!node.IsScalar())
+        throw RuleError("`pattern` must be text", node);
+    Pattern p;
+    p.kind = PatternKind::Literal;
+    p.text = node.as<std::string>();
+    if (p.text.empty())
+        throw RuleError("`pattern` is empty", node);
+    return p;
 }
 
-/// Wrap a child pattern as a single-element child list under the
-/// given kind. Used by `pattern-not` and `pattern-inside`.
+/// `patterns:` / `pattern-either:`: a non-empty list of patterns.
+auto pattern_list(PatternKind kind, const YAML::Node& seq, const char* key) -> Pattern {
+    if (!seq.IsSequence() || seq.size() == 0)
+        throw RuleError(std::string{"`"} + key + "` must be a non-empty list", seq);
+    Pattern p;
+    p.kind = kind;
+    for (const auto& entry : seq)
+        p.children.push_back(build_pattern_from_node(entry));
+    return p;
+}
+
+/// `pattern-not:` / `pattern-inside:` around one child pattern.
 auto wrap_unary(PatternKind kind, const YAML::Node& child_node) -> Pattern {
     Pattern p;
     p.kind = kind;
@@ -50,93 +66,38 @@ auto wrap_unary(PatternKind kind, const YAML::Node& child_node) -> Pattern {
     return p;
 }
 
-auto build_pattern_from_node(const YAML::Node& node) -> Pattern {
-    Pattern p;
-    if (!node) return p;
-
-    if (node.IsScalar()) {
-        p.kind = PatternKind::Literal;
-        try { p.text = node.as<std::string>(); }
-        catch (...) { (void)0; /* malformed scalar — leave p.text empty */ }
-        return p;
-    }
-
-    if (!node.IsMap()) return p;
-
-    // Negation: `pattern-not: <child>`. Child may be a scalar
-    // (treated as literal) or a nested map.
-    if (node["pattern-not"]) {
-        return wrap_unary(PatternKind::Negation, node["pattern-not"]);
-    }
-    // Scoping: `pattern-inside: <child>`. Same child shape.
-    if (node["pattern-inside"]) {
-        return wrap_unary(PatternKind::Inside, node["pattern-inside"]);
-    }
-    // Metavariable refinement keys are recognised but not yet
-    // evaluated by the engine. Surface a one-time warning so rule
-    // authors see that the field had no effect rather than
-    // wondering why their rule never matched.
-    if (node["metavariable-pattern"] || node["metavariable-regex"]) {
-        std::cerr << "euxis/scan: metavariable-pattern / "
-                     "metavariable-regex recognised but not yet "
-                     "evaluated by the engine — see rule.hpp\n";
-    }
-
-    if (node["pattern-either"] && node["pattern-either"].IsSequence()) {
-        p.kind     = PatternKind::Alternation;
-        p.children = build_pattern_list(node["pattern-either"]);
-        return p;
-    }
-    if (node["patterns"] && node["patterns"].IsSequence()) {
-        p.kind     = PatternKind::Composite;
-        p.children = build_pattern_list(node["patterns"]);
-        return p;
-    }
-    if (node["pattern"]) {
-        p.kind = PatternKind::Literal;
-        try {
-            p.text = node["pattern"].as<std::string>();
-        } catch (...) {
-            (void)0;  // malformed `pattern:` — leave p.text empty
-        }
-        return p;
-    }
-    return p;
+/// The engine cannot evaluate metavariable refinements, so a rule that
+/// uses one would match more than its author meant: refuse it.
+void reject_unsupported(const YAML::Node& node) {
+    for (const char* key :
+         {"metavariable-pattern", "metavariable-regex", "metavariable-comparison"})
+        if (node[key])
+            throw RuleError(std::string{"`"} + key + "` is not supported", node[key]);
 }
 
-/// Parse the top-level `pattern` / `patterns` / `pattern-either` /
-/// `pattern-not` / `pattern-inside` block of a Rule. Any of those
-/// is accepted at the rule level; the engine evaluates whichever
-/// kind survives parsing.
-auto build_rule_pattern(const YAML::Node& rule_node) -> Pattern {
-    Pattern p;
-    if (!rule_node || !rule_node.IsMap()) return p;
-    if (rule_node["pattern-either"] && rule_node["pattern-either"].IsSequence()) {
-        p.kind     = PatternKind::Alternation;
-        p.children = build_pattern_list(rule_node["pattern-either"]);
-        return p;
-    }
-    if (rule_node["patterns"] && rule_node["patterns"].IsSequence()) {
-        p.kind     = PatternKind::Composite;
-        p.children = build_pattern_list(rule_node["patterns"]);
-        return p;
-    }
-    if (rule_node["pattern-not"]) {
-        return wrap_unary(PatternKind::Negation, rule_node["pattern-not"]);
-    }
-    if (rule_node["pattern-inside"]) {
-        return wrap_unary(PatternKind::Inside, rule_node["pattern-inside"]);
-    }
-    if (rule_node["pattern"]) {
-        p.kind = PatternKind::Literal;
-        try {
-            p.text = rule_node["pattern"].as<std::string>();
-        } catch (...) {
-            (void)0;  // malformed `pattern:` — leave p.text empty
-        }
-        return p;
-    }
-    return p;
+/// A mapping holding one pattern key, at rule level or nested.
+auto keyed_pattern(const YAML::Node& node) -> Pattern {
+    reject_unsupported(node);
+    if (node["pattern-either"])
+        return pattern_list(PatternKind::Alternation, node["pattern-either"], "pattern-either");
+    if (node["patterns"])
+        return pattern_list(PatternKind::Composite, node["patterns"], "patterns");
+    if (node["pattern-not"])
+        return wrap_unary(PatternKind::Negation, node["pattern-not"]);
+    if (node["pattern-inside"])
+        return wrap_unary(PatternKind::Inside, node["pattern-inside"]);
+    if (node["pattern"])
+        return literal(node["pattern"]);
+    throw RuleError("no pattern (pattern, patterns, pattern-either, pattern-not or pattern-inside)",
+                    node);
+}
+
+auto build_pattern_from_node(const YAML::Node& node) -> Pattern {
+    if (node.IsScalar())
+        return literal(node);
+    if (!node.IsMap())
+        throw RuleError("a pattern must be text or a mapping", node);
+    return keyed_pattern(node);
 }
 
 /// Pull `cwe` from metadata, accepting either a scalar or a list.
@@ -197,46 +158,64 @@ auto extract_languages(const YAML::Node& rule_node)
     -> std::vector<euxis::parse::Language> {
     std::vector<euxis::parse::Language> out;
     auto langs = rule_node["languages"];
-    if (!langs || !langs.IsSequence()) return out;
+    if (!langs)
+        return out;
+    if (!langs.IsSequence())
+        throw RuleError("`languages` must be a list", langs);
     for (const auto& l : langs) {
-        if (!l.IsScalar()) continue;
-        try {
-            auto resolved = parse_language_token(l.as<std::string>());
-            if (resolved) out.push_back(*resolved);
-        } catch (...) {
-            (void)0;  // malformed language entry — skip
-        }
+        const auto token = l.IsScalar() ? l.as<std::string>() : std::string{};
+        auto resolved = parse_language_token(token);
+        if (!resolved)
+            throw RuleError("unknown language '" + token + "'", l);
+        out.push_back(*resolved);
     }
     return out;
 }
 
-auto build_rule(const YAML::Node& rule_node)
-    -> std::expected<Rule, std::string> {
-    if (!rule_node || !rule_node.IsMap()) {
-        return std::unexpected("rule entry is not a YAML map");
-    }
+auto build_rule(const YAML::Node& rule_node) -> Rule {
+    if (!rule_node || !rule_node.IsMap())
+        throw RuleError("rule entry is not a YAML map", rule_node);
     Rule r;
     r.id      = scalar_or_empty(rule_node, "id");
     r.message = scalar_or_empty(rule_node, "message");
-    if (r.id.empty()) {
-        return std::unexpected("rule missing required `id`");
+    if (r.id.empty())
+        throw RuleError("rule missing required `id`", rule_node);
+    if (r.message.empty())
+        throw RuleError("rule missing required `message`", rule_node);
+    try {
+        auto sev = parse_severity(scalar_or_empty(rule_node, "severity"));
+        r.severity = sev.value_or(RuleSeverity::Warning);
+        r.languages = extract_languages(rule_node);
+        r.pattern = keyed_pattern(rule_node);
+    } catch (const RuleError& e) {
+        throw RuleError("rule '" + r.id + "': " + e.what(), e.line);
     }
-    if (r.message.empty()) {
-        return std::unexpected("rule '" + r.id + "' missing required `message`");
-    }
-
-    auto sev = parse_severity(scalar_or_empty(rule_node, "severity"));
-    r.severity = sev.value_or(RuleSeverity::Warning);
-
-    r.languages = extract_languages(rule_node);
-    r.pattern   = build_rule_pattern(rule_node);
-
     auto metadata = rule_node["metadata"];
     r.metadata.primary_cwe   = extract_first_cwe(metadata);
     r.metadata.primary_owasp = extract_first_owasp(metadata);
     r.metadata.references    = extract_references(metadata);
-
     return r;
+}
+
+// Every rule of `rules_node` into `pack`; the first that cannot be
+// honoured is the error, with its index and line.
+auto add_rules(const YAML::Node& rules_node, RulePack& pack) -> std::expected<void, LoadError> {
+    pack.rules.reserve(rules_node.size());
+    int idx = 0;
+    for (const auto& entry : rules_node) {
+        const auto where = "rules[" + std::to_string(idx++) + "]: ";
+        try {
+            pack.rules.push_back(build_rule(entry));
+        } catch (const RuleError& e) {
+            return std::unexpected(
+                LoadError{.message = where + e.what(), .file = {}, .line = e.line});
+        } catch (const YAML::Exception& e) {
+            return std::unexpected(LoadError{.message = where + e.what(),
+                                             .file = {},
+                                             .line = static_cast<int>(e.mark.line + 1)});
+        }
+    }
+    return {};
 }
 
 } // namespace
@@ -271,20 +250,16 @@ auto load_rules_yaml(std::string_view yaml, std::string name)
         });
     }
 
-    pack.rules.reserve(rules_node.size());
-    int idx = 0;
-    for (const auto& entry : rules_node) {
-        auto built = build_rule(entry);
-        if (!built) {
-            return std::unexpected(LoadError{
-                .message = "rules[" + std::to_string(idx) + "]: " + built.error(),
-                .file    = {},
-            });
-        }
-        pack.rules.push_back(std::move(*built));
-        ++idx;
-    }
+    if (auto added = add_rules(rules_node, pack); !added)
+        return std::unexpected(added.error());
     return pack;
+}
+
+auto describe(const LoadError& error) -> std::string {
+    std::string out = error.file.string();
+    if (error.line > 0)
+        out += ":" + std::to_string(error.line);
+    return out.empty() ? error.message : out + ": " + error.message;
 }
 
 auto load_rules_file(const std::filesystem::path& path)

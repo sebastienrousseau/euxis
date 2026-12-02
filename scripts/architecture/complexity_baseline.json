@@ -2030,18 +2030,6 @@
       "halstead_difficulty": 19.72,
       "length": 28
     },
-    "libs/scan/src/rule_loader.cpp::euxis::scan::build_pattern_from_node( const YAML :: Node & node)": {
-      "ccn": 15,
-      "cognitive": 16,
-      "halstead_difficulty": 34.56,
-      "length": 53
-    },
-    "libs/scan/src/rule_loader.cpp::euxis::scan::build_rule_pattern( const YAML :: Node & rule_node)": {
-      "ccn": 11,
-      "cognitive": 11,
-      "halstead_difficulty": 32.41,
-      "length": 30
-    },
     "libs/scan/src/rule_loader.cpp::euxis::scan::extract_first_cwe( const YAML :: Node & metadata)": {
       "ccn": 8,
       "cognitive": 7,
@@ -2053,12 +2041,6 @@
       "cognitive": 11,
       "halstead_difficulty": 36.28,
       "length": 18
-    },
-    "libs/scan/src/rule_loader.cpp::euxis::scan::load_rules_yaml( std :: string_view yaml , std :: string name)": {
-      "ccn": 8,
-      "cognitive": 8,
-      "halstead_difficulty": 32.62,
-      "length": 45
     },
     "libs/security/src/finding.cpp::euxis::security::owasp_id( OwaspCategory c)": {
       "ccn": 12,

@@ -77,3 +77,15 @@ and normalised matched text instead of the node kind and name.
 0.0.19 or earlier match nothing: regenerate them once with 0.0.20. From
 then on fingerprints do not change when code moves or is reindented.
 
+### Rule packs that loaded with silent fallbacks are refused
+
+`euxis scan --rules=` used to load a rule with an unknown language
+(running it on every language), an empty `pattern`, no pattern at all,
+or a `metavariable-*` refinement it ignored. These are now load errors
+with the file and line.
+
+**What to do:** fix the named rule: use a language euxis knows (`c`,
+`cpp`, `rust`, `go`, `python`, `js`, `ts`, `java`, ...), give it a
+non-empty pattern, and drop `metavariable-*` keys until the engine
+supports them.
+
