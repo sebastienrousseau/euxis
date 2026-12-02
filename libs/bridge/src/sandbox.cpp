@@ -109,10 +109,13 @@ auto nsjail_arguments(const SkillExecutionPolicy& policy, const fs::path& skill_
                                   std::to_string(policy.resources.timeout_seconds),
                                   "--rlimit_as",
                                   std::to_string(policy.resources.memory_mb)};
+    // nsjail mounts in argument order: the private /tmp goes first, so a
+    // skill folder or install prefix under /tmp is bound on top of it
+    // instead of being hidden by it.
+    add_mount(args, "-T", "/tmp");
     add_system_mounts(args, program);
     add_mount(args, policy.filesystem.read_only ? "-R" : "-B", skill_dir);
     add_mount(args, "--cwd", skill_dir);
-    add_mount(args, "-T", "/tmp");
     // nsjail gives the jail its own, empty network namespace by default;
     // --disable_clone_newnet shares the host's.
     if (!policy.network.deny_all)
