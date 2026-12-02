@@ -59,7 +59,9 @@ protected:
         std::ofstream(stub) << "#!/bin/sh\n"
                             << "{ echo \"key=${ANTHROPIC_API_KEY:-unset}\";"
                             << " echo \"token=${ANTHROPIC_AUTH_TOKEN:-unset}\";"
-                            << " for a in \"$@\"; do echo \"arg=$a\"; done; } > '" << record_.string() << "'\n"
+                            << " echo \"canary=${EUXIS_TEST_CANARY_SECRET:-unset}\";"
+                            << " for a in \"$@\"; do echo \"arg=$a\"; done; } > '"
+                            << record_.string() << "'\n"
                             << "echo 'review from the CLI session'\n";
         fs::permissions(stub, fs::perms::owner_all);
 
@@ -118,6 +120,18 @@ TEST_F(ClaudeCliSessionTest, NeverHandsAnApiKeyToTheCli) {
     EXPECT_NE(rec.find("key=unset"), std::string::npos) << rec;
     EXPECT_NE(rec.find("token=unset"), std::string::npos) << rec;
     EXPECT_EQ(rec.find("sk-ant-must-not-be-used"), std::string::npos) << rec;
+}
+
+// Secrets in euxis's environment (a CI token, say) never reach the CLI.
+TEST_F(ClaudeCliSessionTest, OnlyTheAllowlistedEnvironmentReachesTheCli) {
+    EnvGuard canary{"EUXIS_TEST_CANARY_SECRET"};
+    ::setenv("EUXIS_TEST_CANARY_SECRET", "must-not-leak", 1);
+    ProviderExecutor executor((root_ / "data").string());
+
+    auto resp = executor.execute(claude(), "review this", 10);
+
+    EXPECT_TRUE(resp.success) << resp.error;
+    EXPECT_NE(recorded().find("canary=unset"), std::string::npos) << recorded();
 }
 
 TEST_F(ClaudeCliSessionTest, PassesThePromptAfterTheOptionTerminator) {

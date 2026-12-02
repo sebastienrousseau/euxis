@@ -1,6 +1,11 @@
 #include "euxis/cli/provider_executor.hpp"
+
 #include "euxis/cli/mcp_provider.hpp"
 #include "euxis/cli/process.hpp"
+#include "euxis/cli/provider_cli.hpp"
+
+#include <nlohmann/json.hpp>
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <chrono>
@@ -10,9 +15,6 @@
 #include <map>
 #include <sstream>
 #include <vector>
-
-#include <nlohmann/json.hpp>
-#include <spdlog/spdlog.h>
 
 namespace euxis::cli {
 
@@ -67,31 +69,6 @@ auto mock_response(const std::string& prompt,
     }
     if (on_chunk) on_chunk("mocked response chunk");
     return ProviderResponse{true, "mocked response for " + prompt, "", 0, 10.0, {}};
-}
-
-struct CliInvocation {
-    std::string binary;
-    std::vector<std::string> args;
-};
-
-// euxis never authenticates to Anthropic itself: the claude provider runs the
-// user's Claude Code CLI, which uses its own logged-in session (the Keychain on
-// macOS, ~/.claude on Linux). `env -u` removes any Anthropic key from the
-// child's environment, so the CLI cannot fall back to one.
-auto cli_invocation(const std::string& provider, const std::string& prompt) -> std::optional<CliInvocation> {
-    if (provider == "claude") {
-        return CliInvocation{"env", {"-u", "ANTHROPIC_API_KEY", "-u", "ANTHROPIC_AUTH_TOKEN", "claude",
-                                     "--model", "sonnet", "--permission-mode", "dontAsk",
-                                     "--no-session-persistence", "-p", "--", prompt}};
-    }
-    if (provider == "gemini") return CliInvocation{"gemini", {"ask", prompt}};
-    if (provider == "opencode") return CliInvocation{"opencode", {"run", prompt}};
-    if (provider == "aider") {
-        return CliInvocation{"aider", {"--message", prompt, "--no-git", "--no-auto-commits", "--light-mode"}};
-    }
-    if (provider == "sgpt") return CliInvocation{"sgpt", {prompt}};
-    if (provider == "kiro") return CliInvocation{"kiro", {"chat", prompt}};
-    return std::nullopt;
 }
 
 auto forwarded_api_keys() -> std::map<std::string, std::string> {
@@ -221,6 +198,7 @@ auto ProviderExecutor::execute_via_cli(const std::string& provider,
         return {false, "", "No CLI bridge implemented for " + provider, 1, 0.0, {}};
     }
     const auto env_vars = forwarded_api_keys();
+    invocation = with_minimal_environment(*invocation, {"OPENAI_API_KEY", "GEMINI_API_KEY"});
 
     // We pivot back to direct argument passing for CLIs that don't support stdin pipes correctly.
     ProcessResult result = on_chunk

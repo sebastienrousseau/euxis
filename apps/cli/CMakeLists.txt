@@ -38,6 +38,8 @@ add_library(euxis-cli-lib STATIC
   src/ci_outputs.cpp
   src/evidence_pack.cpp
   src/data_seed.cpp
+  src/ci_env.cpp
+  src/provider_cli.cpp
   src/cmd/cache.cpp
   src/cmd/attest.cpp
   src/cmd/scan.cpp
@@ -149,6 +151,8 @@ add_executable(euxis-cli-cpp_tests
   tests/test_exit_contract.cpp
   tests/test_ci_outputs.cpp
   tests/test_data_seed.cpp
+  tests/test_ci_env.cpp
+  tests/test_provider_cli.cpp
   tests/test_cmd_vulndb.cpp
   tests/test_chat_widget.cpp
   tests/test_cmd_certify.cpp

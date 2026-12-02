@@ -70,6 +70,12 @@ one is welcome.
 - The gateway binds `0.0.0.0` over plain HTTP by default and accepts
   WebSocket clients without a token when none is configured. Bind it to
   `127.0.0.1` or put it behind an authenticating proxy.
+- Agents read the scanned repository: its text is in their prompts and
+  they open its files with read-only tools (claude: Read, Grep, Glob;
+  gemini in plan mode; opencode's plan agent; aider in dry-run). Text
+  planted in the repository can still mislead a verdict, though no tool
+  an agent has can write, run commands or reach the network, and the
+  repository's own agent settings and MCP servers are not loaded.
 - `euxis verify` checks a self-signed Ed25519 signature against the key
   you pass with `--key`; it does not check a Sigstore certificate or a
   transparency-log entry yet.
