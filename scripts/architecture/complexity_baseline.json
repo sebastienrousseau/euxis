@@ -452,12 +452,6 @@
       "halstead_difficulty": 30.14,
       "length": 24
     },
-    "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::deserialize_findings( const std :: string & json_str)": {
-      "ccn": 14,
-      "cognitive": 22,
-      "halstead_difficulty": 42.23,
-      "length": 51
-    },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::parse_args( const std :: vector<std::string> & argv)": {
       "ccn": 29,
       "cognitive": 55,
@@ -465,10 +459,10 @@
       "length": 65
     },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::scan_file_compute( const std :: filesystem :: path & file , const ScanArgs & args , const std :: vector<euxis::scan::RulePack> & packs , const std :: string & ruleset_hash , euxis :: cache :: ScanCache * cache)": {
-      "ccn": 20,
-      "cognitive": 23,
-      "halstead_difficulty": 37.49,
-      "length": 98
+      "ccn": 18,
+      "cognitive": 18,
+      "halstead_difficulty": 36.42,
+      "length": 86
     },
     "apps/cli/src/cmd/scan.cpp::euxis::cli::cmd::walk_target( ScanContext & ctx , const ScanArgs & args)": {
       "ccn": 11,
@@ -2164,7 +2158,7 @@
     "apps/cli/src/cmd/infra.cpp": 540,
     "apps/cli/src/cmd/knowledge.cpp": 620,
     "apps/cli/src/cmd/lifecycle.cpp": 915,
-    "apps/cli/src/cmd/scan.cpp": 769,
+    "apps/cli/src/cmd/scan.cpp": 708,
     "apps/cli/src/cmd/specialized.cpp": 1351,
     "apps/cli/src/cmd/system.cpp": 703,
     "apps/cli/src/provider_router.cpp": 743,

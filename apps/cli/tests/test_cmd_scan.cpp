@@ -230,6 +230,27 @@ TEST_F(ScanCmdTest, MissingRulesFileIsInfraError) {
 // Happy path — full pipeline runs
 // ---------------------------------------------------------------------------
 
+// WP-M1.5: a warm (cached) run writes the same SARIF as a cold one,
+// flow locations included; the cache used to drop them.
+TEST_F(ScanCmdTest, WarmRunWritesTheSameSarifAsCold) {
+    std::ofstream{tmpdir / "flow.py"} << "import os\ndef f():\n    x = input()\n    os.system(x)\n";
+    auto argv = base_argv();  // cache on, --cache-db in tmpdir
+    argv.push_back("--no-reach");
+    const auto read = [&] {
+        std::ifstream in{sarif_path};
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        return ss.str();
+    };
+    (void)cmd_scan(ctx, argv);
+    const auto cold = read();
+    const auto summary = capture_stdout([&] { return cmd_scan(ctx, argv); });
+    EXPECT_NE(summary.find("1 cache hits"), std::string::npos) << summary;
+    // The flow's steps are extra entries in the result's locations.
+    EXPECT_GT(nlohmann::json::parse(cold)["runs"][0]["results"][0]["locations"].size(), 1U);
+    EXPECT_EQ(read(), cold);
+}
+
 // A file over --max-file-bytes is skipped, and says so (audit S12).
 TEST_F(ScanCmdTest, OversizedFileIsSkippedAndReported) {
     write_python_fixture("small.py");

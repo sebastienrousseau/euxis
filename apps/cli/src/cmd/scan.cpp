@@ -19,6 +19,7 @@
 #include "euxis/scan/rule_engine.hpp"
 #include "euxis/scan/rule_loader.hpp"
 #include "euxis/security/finding.hpp"
+#include "euxis/security/finding_json.hpp"
 #include "euxis/taint/analyzer.hpp"
 #include "euxis/taint/builtin_specs.hpp"
 #include "euxis/taint/spec.hpp"
@@ -243,88 +244,28 @@ struct ScanContext {
 
 // ---- Cache-side helpers ---------------------------------------------------
 
-/// Minimal JSON serialisation of the subset of Finding fields we
-/// round-trip through the scan cache. The full canonical Finding
-/// carries fixes, ensemble votes, related_locations, etc.; for the
-/// v0.0.3 cache we keep only what `euxis scan` produces and what
-/// SARIF emission needs.
-auto serialize_findings(const std::vector<euxis::security::Finding>& findings)
-    -> std::string {
+/// The cache stores each Finding whole (to_json), so a warm run
+/// writes the same SARIF as a cold one.
+auto serialize_findings(const std::vector<euxis::security::Finding>& findings) -> std::string {
     nlohmann::json arr = nlohmann::json::array();
-    for (const auto& f : findings) {
-        nlohmann::json item;
-        item["rule_id"]            = f.rule_id;
-        item["message"]            = f.message;
-        item["severity"]           = static_cast<int>(f.severity);
-        item["confidence"]         = static_cast<int>(f.confidence);
-        item["stable_fingerprint"] = f.stable_fingerprint;
-        item["primary_location"]   = {
-            {"path",         f.primary_location.path},
-            {"start_row",    f.primary_location.start_line},
-            {"start_column", f.primary_location.start_column},
-            {"end_row",      f.primary_location.end_line},
-            {"end_column",   f.primary_location.end_column},
-        };
-        if (f.cwe.has_value()) {
-            item["cwe"] = f.cwe->id;
-        }
-        item["owasp"]            = static_cast<int>(f.owasp);
-        item["compliance_taxa"]  = f.compliance_taxa;
-        arr.push_back(std::move(item));
-    }
-    nlohmann::json doc;
-    doc["findings"] = std::move(arr);
-    return doc.dump();
+    for (const auto& f : findings)
+        arr.push_back(euxis::security::to_json(f));
+    return nlohmann::json{{"findings", std::move(arr)}}.dump();
 }
 
+/// The cached findings, or nullopt when the entry cannot be read: a
+/// corrupt entry is a cache miss, never "no findings".
 auto deserialize_findings(const std::string& json_str)
-    -> std::vector<euxis::security::Finding> {
+    -> std::optional<std::vector<euxis::security::Finding>> {
+    const auto doc = nlohmann::json::parse(json_str, nullptr, /*allow_exceptions=*/false);
+    if (!doc.is_object() || !doc.contains("findings") || !doc["findings"].is_array())
+        return std::nullopt;
     std::vector<euxis::security::Finding> out;
-    try {
-        auto doc = nlohmann::json::parse(json_str);
-        if (!doc.contains("findings") || !doc["findings"].is_array()) return out;
-        for (const auto& item : doc["findings"]) {
-            if (!item.is_object()) continue;
-            euxis::security::Finding f;
-            f.rule_id            = item.value("rule_id", "");
-            f.message            = item.value("message", "");
-            f.severity           = static_cast<euxis::security::Severity>(
-                                    item.value("severity",
-                                        static_cast<int>(euxis::security::Severity::Medium)));
-            f.confidence         = static_cast<euxis::security::Confidence>(
-                                    item.value("confidence",
-                                        static_cast<int>(euxis::security::Confidence::Probable)));
-            f.stable_fingerprint = item.value("stable_fingerprint", "");
-            if (item.contains("cwe") && item["cwe"].is_string()) {
-                f.cwe = euxis::security::CweRef{
-                    .id = item["cwe"].get<std::string>(),
-                    .short_name = "",
-                };
-            }
-            f.owasp = static_cast<euxis::security::OwaspCategory>(
-                          item.value("owasp",
-                              static_cast<int>(euxis::security::OwaspCategory::None)));
-            if (item.contains("primary_location") &&
-                item["primary_location"].is_object()) {
-                const auto& loc = item["primary_location"];
-                f.primary_location.path         = loc.value("path", "");
-                f.primary_location.start_line   = loc.value("start_row",    0);
-                f.primary_location.start_column = loc.value("start_column", 0);
-                f.primary_location.end_line     = loc.value("end_row",      0);
-                f.primary_location.end_column   = loc.value("end_column",   0);
-            }
-            if (item.contains("compliance_taxa") &&
-                item["compliance_taxa"].is_array()) {
-                for (const auto& t : item["compliance_taxa"]) {
-                    if (t.is_string()) f.compliance_taxa.push_back(t.get<std::string>());
-                }
-            }
-            out.push_back(std::move(f));
-        }
-    } catch (...) {
-        // Cache deserialisation failures are non-fatal — caller
-        // falls back to a fresh scan.
-        (void)0;  // swallowed: best-effort
+    for (const auto& item : doc["findings"]) {
+        auto f = euxis::security::finding_from_json(item);
+        if (!f)
+            return std::nullopt;
+        out.push_back(std::move(*f));
     }
     return out;
 }
@@ -343,14 +284,8 @@ auto compute_ruleset_hash(const ScanArgs& args,
         h.update(std::string_view{
             euxis::parse::language_str(*args.language_filter)});
     }
-    for (const auto& pack : packs) {
-        h.update(std::string_view{pack.name});
-        for (const auto& rule : pack.rules) {
-            h.update(std::string_view{rule.id});
-            h.update(std::string_view{rule.message});
-            h.update(std::string_view{rule.pattern.text});
-        }
-    }
+    for (const auto& pack : packs)
+        h.update(euxis::scan::canonical_text(pack));
     return h.finalize();
 }
 
@@ -379,6 +314,23 @@ struct FileScanResult {
 /// thread-safety mode, so concurrent get/put from multiple worker
 /// threads is safe. Everything else is local to this call and
 /// returned by value.
+// The cached findings for `file` at `content_hash`, or nullopt on a
+// miss, an unreadable entry, or no cache.
+auto cached_findings(const std::filesystem::path& file, const std::string& content_hash,
+                     const std::string& ruleset_hash, euxis::cache::ScanCache* cache)
+    -> std::optional<std::vector<euxis::security::Finding>> {
+    if (cache == nullptr || content_hash.empty())
+        return std::nullopt;
+    const euxis::cache::KeyInputs k{.file = file,
+                                    .content_hash = content_hash,
+                                    .ruleset_hash = ruleset_hash,
+                                    .tool_version = EUXIS_VERSION};
+    auto cached = cache->get(euxis::cache::compose_key(k));
+    if (!cached || !*cached)
+        return std::nullopt;
+    return deserialize_findings((*cached)->findings_json);
+}
+
 auto scan_file_compute(const std::filesystem::path& file,
                        const ScanArgs& args,
                        const std::vector<euxis::scan::RulePack>& packs,
@@ -393,24 +345,12 @@ auto scan_file_compute(const std::filesystem::path& file,
     }
 
     // ---- Cache lookup --------------------------------------------------
-    std::string content_hash_str;
-    if (args.use_cache && cache != nullptr) {
-        auto content_hash = euxis::cache::hash_file(file);
-        if (content_hash) {
-            content_hash_str = *content_hash;
-            euxis::cache::KeyInputs k{
-                .file = file,
-                .content_hash = content_hash_str,
-                .ruleset_hash = ruleset_hash,
-                .tool_version = EUXIS_VERSION,
-            };
-            auto cached = cache->get(euxis::cache::compose_key(k));
-            if (cached && *cached) {
-                out.findings = deserialize_findings((*cached)->findings_json);
-                out.outcome  = FileScanResult::Outcome::CacheHit;
-                return out;
-            }
-        }
+    const std::string content_hash_str =
+        args.use_cache && cache != nullptr ? euxis::cache::hash_file(file).value_or("") : "";
+    if (auto hit = cached_findings(file, content_hash_str, ruleset_hash, cache)) {
+        out.findings = std::move(*hit);
+        out.outcome = FileScanResult::Outcome::CacheHit;
+        return out;
     }
 
     // ---- Cache miss / disabled: do the real work ---------------------
@@ -725,7 +665,6 @@ auto run_gate_scan(const std::filesystem::path& target, euxis::security::Severit
     a.emit_sarif = false;
     a.quiet = true;
     a.fail_on = fail_on;
-    a.use_cache = false;  // cached findings lose their flow locations
     ScanContext ctx;
     if (auto ran = execute_scan(ctx, a); !ran)
         return std::unexpected(ran.error());
