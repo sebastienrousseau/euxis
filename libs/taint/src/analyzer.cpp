@@ -153,16 +153,13 @@ void bfs_from_source(
             continue;
         }
 
-        // Expand along Ddg edges. Iterating graph.edges() is O(E)
-        // per pop, giving O(V·E) overall — fine for the per-file
-        // graphs euxis scans.
-        for (const auto& e : graph.edges()) {
-            if (e.kind != EdgeKind::Ddg) continue;
-            if (e.source != current) continue;
-            if (visited.find(e.target.value) != visited.end()) continue;
-            visited.insert(e.target.value);
+        // Expand along Ddg edges: O(out-degree) per pop via the
+        // graph's adjacency index.
+        for (const NodeId next : graph.successors(current, EdgeKind::Ddg)) {
+            if (!visited.insert(next.value).second)
+                continue;
             auto extended = path;
-            extended.push_back(e.target);
+            extended.push_back(next);
             frontier.push(std::move(extended));
         }
     }

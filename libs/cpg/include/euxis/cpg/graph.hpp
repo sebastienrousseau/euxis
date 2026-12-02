@@ -83,6 +83,10 @@ public:
     [[nodiscard]] auto children(NodeId parent) const
         -> std::vector<NodeId>;
 
+    /// Targets of `source`'s outgoing edges of `kind`, in insertion
+    /// order. O(out-degree of `source`), via the adjacency index.
+    [[nodiscard]] auto successors(NodeId source, EdgeKind kind) const -> std::vector<NodeId>;
+
     /// Parent of `child` per AstChild edges. The CPG can have
     /// multiple parents per node only across edge kinds (Call,
     /// Ddg), so per-edge-kind callers can safely assume one
@@ -95,9 +99,16 @@ public:
         -> std::size_t;
 
 private:
-    std::vector<Node> nodes_;
-    std::vector<Edge> edges_;
-    NodeId root_{kNullNode};
+ void index_edge(std::size_t edge_idx);
+
+ std::vector<Node> nodes_;
+ std::vector<Edge> edges_;
+ /// Per source node (index = id - 1): indices into `edges_` of its
+ /// outgoing edges, in insertion order.
+ std::vector<std::vector<std::uint32_t>> out_edges_;
+ /// Per node (index = id - 1): source of its first AstChild edge.
+ std::vector<NodeId> ast_parent_;
+ NodeId root_{kNullNode};
 };
 
 /// The name of the nearest named AstChild ancestor of `id` (excluding

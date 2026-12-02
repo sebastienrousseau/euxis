@@ -2091,10 +2091,10 @@
       "length": 34
     },
     "libs/taint/src/analyzer.cpp::euxis::taint::bfs_from_source( const Graph & graph , NodeId source , const std :: vector<ClassificationEntry> & roles , const TaintSpec & spec , std :: vector<TaintFlow> & flows , AnalysisStats & stats)": {
-      "ccn": 16,
-      "cognitive": 35,
-      "halstead_difficulty": 39.7,
-      "length": 84
+      "ccn": 14,
+      "cognitive": 29,
+      "halstead_difficulty": 39.1,
+      "length": 81
     },
     "libs/taint/src/analyzer.cpp::euxis::taint::classify_all( const Graph & graph , const euxis :: parse :: Ast & ast , const TaintSpec & spec , AnalysisStats & stats)": {
       "ccn": 12,

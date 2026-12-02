@@ -131,5 +131,57 @@ TEST(Graph, EdgeCountReflectsInsertions) {
     EXPECT_EQ(g.edge_count(), 1U);
 }
 
+TEST(Graph, SuccessorsFilterByKindInInsertionOrder) {
+    Graph g;
+    auto a = g.add_node(make_node(NodeKind::Identifier));
+    auto b = g.add_node(make_node(NodeKind::Identifier));
+    auto c = g.add_node(make_node(NodeKind::Identifier));
+    g.add_edge({.source = a, .target = c, .kind = EdgeKind::Ddg});
+    g.add_edge({.source = a, .target = b, .kind = EdgeKind::AstChild});
+    g.add_edge({.source = a, .target = b, .kind = EdgeKind::Ddg});
+    g.add_edge({.source = b, .target = c, .kind = EdgeKind::Ddg});
+    EXPECT_EQ(g.successors(a, EdgeKind::Ddg), (std::vector<NodeId>{c, b}));
+    EXPECT_EQ(g.children(a), (std::vector<NodeId>{b}));
+    EXPECT_TRUE(g.successors(c, EdgeKind::Ddg).empty());
+    EXPECT_TRUE(g.successors(kNullNode, EdgeKind::Ddg).empty());
+    EXPECT_TRUE(g.successors(NodeId{99}, EdgeKind::Ddg).empty());
+}
+
+TEST(Graph, ParentIsFirstAstChildEdgeOnly) {
+    Graph g;
+    auto p1 = g.add_node(make_node(NodeKind::Block));
+    auto p2 = g.add_node(make_node(NodeKind::Block));
+    auto x = g.add_node(make_node(NodeKind::Identifier));
+    g.add_edge({.source = p2, .target = x, .kind = EdgeKind::Ddg});
+    g.add_edge({.source = p1, .target = x, .kind = EdgeKind::AstChild});
+    g.add_edge({.source = p2, .target = x, .kind = EdgeKind::AstChild});
+    EXPECT_EQ(g.parent(x), p1);
+    EXPECT_EQ(g.parent(NodeId{99}), kNullNode);
+}
+
+TEST(Graph, EdgesMayPrecedeTheirNodes) {
+    Graph g;
+    g.add_edge({.source = NodeId{1}, .target = NodeId{2}, .kind = EdgeKind::AstChild});
+    auto root = g.add_node(make_node(NodeKind::TranslationUnit));
+    auto leaf = g.add_node(make_node(NodeKind::Identifier));
+    EXPECT_EQ(g.children(root), (std::vector<NodeId>{leaf}));
+    EXPECT_EQ(g.parent(leaf), root);
+    EXPECT_EQ(g.descendant_count(root), 2U);
+}
+
+#ifdef NDEBUG
+// Release builds drop add_edge's asserts; an invalid id must still be
+// stored without corrupting the adjacency index.
+TEST(Graph, InvalidEdgeIdsAreStoredButNotIndexed) {
+    Graph g;
+    auto root = g.add_node(make_node(NodeKind::TranslationUnit));
+    g.add_edge({.source = kNullNode, .target = root, .kind = EdgeKind::AstChild});
+    g.add_edge({.source = root, .target = kNullNode, .kind = EdgeKind::AstChild});
+    EXPECT_EQ(g.edge_count(), 2U);
+    EXPECT_TRUE(g.children(root).empty());
+    EXPECT_EQ(g.parent(root), kNullNode);
+}
+#endif
+
 } // namespace
 } // namespace euxis::cpg
