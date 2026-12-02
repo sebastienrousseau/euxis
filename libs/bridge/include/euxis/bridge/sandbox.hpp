@@ -45,4 +45,15 @@ struct ChildEnvironment {
 /// when it cannot be found.
 [[nodiscard]] auto resolve_program(const std::string& name) -> std::filesystem::path;
 
+#ifdef __linux__
+/// The executable `program` really runs, asked of the runtime itself
+/// outside the jail (`sys.executable` when `python`, else node's
+/// `process.execPath`). A version manager's shim on PATH (mise, asdf,
+/// pyenv) re-dispatches through the manager and its configuration under
+/// $HOME, which the jail hides, so the jail must run the real
+/// interpreter. Returns `program` when the runtime cannot say.
+[[nodiscard]] auto real_runtime(const std::filesystem::path& program, bool python)
+    -> std::filesystem::path;
+#endif
+
 }  // namespace euxis::bridge

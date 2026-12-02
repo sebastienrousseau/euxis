@@ -231,6 +231,33 @@ auto safe_spawn_posix(const std::vector<std::string>& argv,
 
 }  // namespace
 
+#ifdef __linux__
+namespace {
+
+// The absolute path a runtime printed, if it names a regular file.
+auto printed_path(std::string text) -> std::filesystem::path {
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+        text.pop_back();
+    std::error_code ec;
+    std::filesystem::path path{text};
+    if (!path.is_absolute() || !std::filesystem::is_regular_file(path, ec))
+        return {};
+    return path;
+}
+
+}  // namespace
+
+auto real_runtime(const std::filesystem::path& program, bool python) -> std::filesystem::path {
+    const char* code = python ? "import sys; print(sys.executable)" : "process.execPath";
+    const std::vector<std::string> argv{program.string(), python ? "-c" : "-p", code};
+    const auto probe = safe_spawn(argv, {}, 10);
+    if (!probe || probe->exit_code != 0)
+        return program;
+    const auto real = printed_path(probe->stdout_output);
+    return real.empty() ? program : real;
+}
+#endif
+
 SkillExecutor::SkillExecutor(std::optional<SkillExecutionPolicy> policy)
     : policy_(std::move(policy)) {}
 
@@ -259,11 +286,13 @@ auto SkillExecutor::run(const BridgedSkill& skill)
 auto SkillExecutor::spawn_sandboxed(const BridgedSkill& skill, const std::vector<std::string>& env)
     -> std::expected<ExecutionResult, std::string> {
 #ifdef __linux__
-    // nsjail execv()s without a PATH search: resolve the runtime first.
-    const auto program =
-        resolve_program(runtime_command(skill.entrypoint.extension() == ".py" ? "python" : "node"));
-    if (program.empty())
+    // nsjail execv()s without a PATH search: resolve the runtime first,
+    // then see through a version manager's shim to the real interpreter.
+    const bool python = skill.entrypoint.extension() == ".py";
+    const auto on_path = resolve_program(runtime_command(python ? "python" : "node"));
+    if (on_path.empty())
         return std::unexpected("no runtime found for skill '" + skill.name + "'");
+    const auto program = real_runtime(on_path, python);
     const auto argv = nsjail_arguments(*policy_, skill.source_dir, program, skill.entrypoint,
                                        child_environment(env));
     auto result = safe_spawn(argv, {}, static_cast<int>(policy_->resources.timeout_seconds));

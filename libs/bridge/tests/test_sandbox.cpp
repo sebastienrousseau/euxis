@@ -103,6 +103,25 @@ TEST(Sandbox, ChildEnvironmentIsAnAllowlist) {
     EXPECT_FALSE(starts("NODE_OPTIONS="));
 }
 
+#ifdef __linux__
+TEST(Sandbox, RealRuntimeSeesThroughAShim) {
+    const fs::path real{"/usr/bin/python3"};
+    if (!fs::exists(real))
+        GTEST_SKIP() << "needs /usr/bin/python3";
+    const auto dir = fs::temp_directory_path() / ("euxis_shim_" + std::to_string(::getpid()));
+    fs::create_directories(dir);
+    const auto shim = dir / "python3";
+    std::ofstream{shim} << "#!/bin/sh\nexec /usr/bin/python3 \"$@\"\n";
+    fs::permissions(shim, fs::perms::owner_all);
+    EXPECT_EQ(real_runtime(shim, true), real);
+    fs::remove_all(dir);
+}
+
+TEST(Sandbox, RealRuntimeKeepsAProgramThatCannotSay) {
+    EXPECT_EQ(real_runtime("/bin/false", true), fs::path{"/bin/false"});
+}
+#endif
+
 TEST(Sandbox, ResolvesProgramsOnPath) {
     EXPECT_TRUE(resolve_program("sh").is_absolute());
     EXPECT_TRUE(resolve_program("definitely-not-a-program-xyz").empty());
@@ -177,9 +196,18 @@ TEST_F(SandboxRuntime, SkillSeesNeitherHomeNorEtc) {
         GTEST_SKIP() << "needs nsjail";
     auto result = SkillExecutor{deny_all()}.run(
         skill("fs.py", "python",
-              "import os\n"
+              // A runtime installed under $HOME (a version manager's)
+              // is bound in, so /home may hold the path down to its
+              // prefix; anything else there is a leak.
+              "import os, sys\n"
+              "def leaks(d):\n"
+              "    if not os.path.isdir(d): return False\n"
+              "    for e in os.listdir(d):\n"
+              "        p = os.path.join(d, e)\n"
+              "        if not (sys.prefix + os.sep).startswith(p + os.sep): return True\n"
+              "    return False\n"
               "print('HOME', os.path.exists(os.path.expanduser('~/.bashrc')) or "
-              "os.path.exists('/home'))\n"
+              "leaks('/home') or leaks(os.path.expanduser('~')))\n"
               "print('ETC', os.path.exists('/etc/passwd'))\n"
               "print('SELF', os.path.exists('fs.py'))\n"));
     ASSERT_TRUE(result) << result.error();
