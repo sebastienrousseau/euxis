@@ -36,9 +36,6 @@ endif()
 if(EUXIS_STATIC_DEPS)
     set(OPENSSL_USE_STATIC_LIBS ON)
     set(EUXIS_STATIC_SODIUM ON CACHE BOOL "" FORCE)
-    # cpp-httplib links Brotli when it finds it (Homebrew has it) for
-    # optional "br" response decoding; gzip still works through zlib.
-    set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 endif()
 
 include(EuxisDefaults)
@@ -251,6 +248,11 @@ FetchContent_Declare(
     GIT_TAG        v0.18.7
 )
 set(HTTPLIB_REQUIRE_OPENSSL OFF CACHE BOOL "" FORCE)
+# No Brotli in any build, as distributed binaries already had it: httplib
+# Brotli-compresses every response at quality 11 for any client that
+# accepts "br", which cost the gateway ~460 us of CPU per small JSON
+# response (14 us uncompressed, 25 us gzip). gzip still works via zlib.
+set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(httplib)
 if(NOT TARGET httplib::httplib)
     add_library(httplib::httplib ALIAS httplib)
