@@ -97,11 +97,11 @@ When inconsistent terms are found:
 
 ## Branding Requirement
 
-All published documentation MUST include the Euxis branding signature. This is mandatory.
+Euxis's own published documentation carries the Euxis branding signature.
 
-- **README files and guides:** MUST include the branded footer: `THE ARCHITECT ᛫ Sebastien Rousseau ᛫ https://sebastienrousseau.com` and `THE ENGINE ᛞ EUXIS ᛫ Enterprise Unified Execution Intelligence System ᛫ https://github.com/sebastienrousseau/euxis`.
-- **PR descriptions:** MUST use the template from `~/.euxis/.github/pull_request_template.md`.
-- The signature block is stored at `~/.euxis/config/branding/signature.txt`. Reference it for the canonical wording.
+- **Euxis README files and guides:** MAY end with the signature block stored at `~/.euxis/config/branding/signature.txt`. Use that file for the canonical wording.
+- **PR descriptions:** MUST use the template from `~/.euxis/.github/pull_request_template.md`, and MUST NOT carry the signature block.
+- **Commit messages:** MUST NOT carry the signature block. Its `---` line makes `git am` drop the trailers after it.
 
 ## Error Handling
 

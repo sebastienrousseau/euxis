@@ -19,7 +19,7 @@ This protocol defines the security perimeter for all Euxis agents. Every agent M
 | Secrets MUST NEVER be stored in Cortex memories | All agents |
 | Secrets MUST NEVER be published to the message bus | All agents |
 | Secrets MUST NEVER be committed to git | All agents, `euxis-hooks` pre-commit check |
-| Secrets MUST NEVER appear in PR descriptions or comments | All agents, `euxis-hooks pr` |
+| Secrets MUST NEVER appear in PR descriptions or comments | All agents |
 | If a secret is accidentally exposed, MUST escalate as S0 (CRITICAL) immediately | All agents → `sentinel` + `compliance` |
 
 **Detection patterns:**
@@ -89,8 +89,8 @@ The `sentinel` agent MUST be notified, and MUST dispatch `pentester` for testing
 ### 6. Commit & PR Security
 
 1. **All commits MUST be cryptographically signed** (per `euxis-certify` Gate 5).
-2. **The `prepare-commit-msg` hook** MUST be installed and executable.
-3. **PR creation MUST use `euxis-hooks pr`** to enforce branding and prevent secret leakage.
+2. **Every commit MUST end with a `Signed-off-by:` chain: the author's sign-off and, last, the committer's.** Agents MUST NOT add one; they record their help with an `Assisted-by:` trailer.
+3. **Commit messages and PR descriptions MUST NOT carry a branding footer**, and PR descriptions MUST be checked for secrets before they are posted.
 4. **Sensitive files** (`.env`, `credentials.json`, `*.pem`, `*.key`) MUST be in `.gitignore`. The `euxis-lint` check verifies this.
 
 ### 7. Incident Response
@@ -112,7 +112,7 @@ When a security incident is detected:
 ### 9. Enforcement
 
 1. `euxis-lint` verifies tool usage and file boundary compliance.
-2. `euxis-certify` Gate 5 verifies commit signing and branding.
+2. `euxis-certify` Gate 5 verifies commit signatures and sign-off trailers.
 3. `euxis-dispatch` security checkpoint blocks dangerous command patterns.
 4. The `reviewer` agent MUST flag any security boundary violation as S1 minimum.
 5. Agents that violate this protocol MUST generate a REFLEXION entry and store it as a PROCEDURAL memory.
