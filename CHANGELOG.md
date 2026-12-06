@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The manual lives at <https://docs.euxis.co/>**: it was served from GitHub Pages under `sebastienrousseau.com/euxis/`, a personal domain, while `euxis --help` metadata (`cli-schema.json`) and the man page already named `docs.euxis.co`. Cloudflare Workers now serves the manual on `docs.euxis.co` (`docs-site/wrangler.jsonc`, deployed by the Docs workflow on a release tag, with a noindex 404 page served with status 404 and the euxis favicon), and the README badge, `docs/README.md` and the Docs workflow point there; `sebastienrousseau.github.io/euxis/` and `sebastienrousseau.com/euxis/` redirect to it, page for page
+
 ## [0.0.20] - 2026-12-02
 
 ### Security

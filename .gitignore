@@ -93,3 +93,7 @@ coverage-report/
 
 # Cargo build output
 target/
+
+# Sphinx output and Wrangler state (docs-site/)
+docs/_build/
+.wrangler/
