@@ -86,6 +86,10 @@ html_title = "Euxis Documentation"
 html_static_path = ["_static"]
 # The euxis favicon from cloudcdn.pro (clients/euxis/v1/favicon.ico).
 html_favicon = "_static/favicon.ico"
+# Search lists results without fetching every matching page for a
+# snippet: that burst of requests trips the euxis.co edge rate limit
+# (100 requests per 10 s per IP), which then blocks the visitor.
+html_show_search_summary = False
 # _templates/page.html renders the linked "© <year> Sebastien Rousseau"
 # footer line; furo escapes `copyright`, so its own line is turned off.
 html_show_copyright = False
