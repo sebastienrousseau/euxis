@@ -1923,10 +1923,10 @@
       "length": 77
     },
     "libs/sbom/src/purl.cpp::euxis::sbom::parse_purl( const std :: string & s)": {
-      "ccn": 22,
-      "cognitive": 35,
-      "halstead_difficulty": 83.79,
-      "length": 93
+      "ccn": 17,
+      "cognitive": 23,
+      "halstead_difficulty": 66.77,
+      "length": 78
     },
     "libs/sbom/src/purl.cpp::euxis::sbom::percent_decode_segment( const std :: string & s)": {
       "ccn": 6,
@@ -1987,12 +1987,6 @@
       "cognitive": 35,
       "halstead_difficulty": 51.22,
       "length": 92
-    },
-    "libs/sca/src/npm_lock.cpp::euxis::sca::parse_npm_lock( const std :: string & contents , const std :: filesystem :: path & source)": {
-      "ccn": 29,
-      "cognitive": 43,
-      "halstead_difficulty": 57.56,
-      "length": 107
     },
     "libs/sca/src/pipfile_lock.cpp::euxis::sca::absorb_section( const nlohmann :: json & section , bool dev , std :: vector<ManifestEntry> & out)": {
       "ccn": 14,

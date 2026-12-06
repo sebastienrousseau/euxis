@@ -1,0 +1,1 @@
+pkg:pypi/requests@2.31.0?os=linux&arch=x86_64#src/lib

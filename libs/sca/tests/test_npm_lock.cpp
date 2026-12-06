@@ -123,6 +123,29 @@ TEST(NpmLock, NestedNodeModulesUsesLastSegment) {
     EXPECT_EQ(p->entries[0].version, "0.9.0");
 }
 
+// A number too large for a double makes nlohmann::json throw out_of_range,
+// not parse_error; it escaped and terminated the scan (found by
+// fuzz/fuzz_npm_lock).
+TEST(NpmLock, OverflowingNumberIsAParseError) {
+    auto result = parse_npm_lock(R"({"name": 1e999999, "lockfileVersion": 3})");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_NE(result.error().message.find("JSON parse"), std::string::npos);
+}
+
+// A member of an unexpected type made value() throw json::type_error,
+// which escaped and terminated the scan (found by fuzz/fuzz_npm_lock).
+TEST(NpmLock, MemberOfWrongTypeIsAParseError) {
+    for (const char* contents :
+         {R"({"lockfileVersion": {"x": 1}, "packages": {}})",
+          R"({"lockfileVersion": 3, "packages": {"": {"name": 7}}})",
+          R"({"lockfileVersion": 3, "packages": {"node_modules/a": {"dev": "yes"}}})"}) {
+        auto result = parse_npm_lock(contents);
+        ASSERT_FALSE(result.has_value()) << contents;
+        EXPECT_NE(result.error().message.find("Unexpected JSON shape"), std::string::npos)
+            << contents;
+    }
+}
+
 } // namespace
 } // namespace euxis::sca
 

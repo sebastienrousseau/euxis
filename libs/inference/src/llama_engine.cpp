@@ -91,7 +91,7 @@ struct LlamaEngine::Impl {
 
         try {
             return nlohmann::json::parse(res->body);
-        } catch (const nlohmann::json::parse_error& e) {
+        } catch (const nlohmann::json::exception& e) {
             return std::unexpected(
                 std::format("Failed to parse llama-server response: {}",
                             e.what()));

@@ -62,7 +62,7 @@ auto RuntimeValidator::read_jsonl(const std::filesystem::path& path) const
                     ": record is not an object");
             }
             records.push_back(std::move(obj));
-        } catch (const nlohmann::json::parse_error&) {
+        } catch (const nlohmann::json::exception&) {
             throw RuntimeValidationError(
                 path.string() + ":" + std::to_string(lineno) +
                 ": invalid jsonl record");
@@ -155,7 +155,7 @@ void RuntimeValidator::validate_manifest() const {
             throw RuntimeValidationError(
                 path.string() + ": manifest must be an object");
         }
-    } catch (const nlohmann::json::parse_error&) {
+    } catch (const nlohmann::json::exception&) {
         throw RuntimeValidationError(path.string() + ": invalid json");
     }
 }
