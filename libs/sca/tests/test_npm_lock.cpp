@@ -136,12 +136,27 @@ TEST(NpmLock, OverflowingNumberIsAParseError) {
 // which escaped and terminated the scan (found by fuzz/fuzz_npm_lock).
 TEST(NpmLock, MemberOfWrongTypeIsAParseError) {
     for (const char* contents :
-         {R"({"lockfileVersion": {"x": 1}, "packages": {}})",
+         {R"({"lockfileVersion": 3, "packages": {"": {"version": []}}})",
           R"({"lockfileVersion": 3, "packages": {"": {"name": 7}}})",
           R"({"lockfileVersion": 3, "packages": {"node_modules/a": {"dev": "yes"}}})"}) {
         auto result = parse_npm_lock(contents);
         ASSERT_FALSE(result.has_value()) << contents;
         EXPECT_NE(result.error().message.find("Unexpected JSON shape"), std::string::npos)
+            << contents;
+    }
+}
+
+// A lockfileVersion that is not an integer 2 or 3 is unsupported. A float
+// beyond int's range was converted to int, undefined behaviour (found by
+// the Fuzz workflow under UBSan).
+TEST(NpmLock, NonIntegerLockfileVersionIsUnsupported) {
+    for (const char* contents : {R"({"lockfileVersion": 3.5e125, "packages": {}})",
+                                 R"({"lockfileVersion": 3.0, "packages": {}})",
+                                 R"({"lockfileVersion": "3", "packages": {}})",
+                                 R"({"lockfileVersion": {"x": 1}, "packages": {}})"}) {
+        auto result = parse_npm_lock(contents);
+        ASSERT_FALSE(result.has_value()) << contents;
+        EXPECT_NE(result.error().message.find("Only lockfileVersion 2/3"), std::string::npos)
             << contents;
     }
 }

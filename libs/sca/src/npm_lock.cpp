@@ -145,6 +145,16 @@ void read_packages(const Json& packages, const RootDeps& deps,
     }
 }
 
+/// lockfileVersion is 2 or 3. Read only as an integer: value<int>()
+/// converted any number, and a float outside int's range is undefined
+/// behaviour (found by fuzz/fuzz_npm_lock under UBSan).
+auto is_supported_version(const Json& root) -> bool {
+    const auto version = root.find("lockfileVersion");
+    if (version == root.end() || !version->is_number_integer())
+        return false;
+    return *version == 2 || *version == 3;
+}
+
 /// Everything after JSON parsing. `value()` throws json::type_error when
 /// a member has another type than expected; the caller turns that into
 /// a ParseError.
@@ -152,10 +162,10 @@ auto read_lockfile(const Json& root, const std::filesystem::path& source)
     -> std::expected<ParsedManifest, ParseError> {
     if (!root.is_object())
         return fail("Top-level JSON value is not an object", source);
-    const int version = root.value("lockfileVersion", 0);
-    if (version < 2 || version > 3) {
-        return fail("Only lockfileVersion 2/3 are supported (got " + std::to_string(version) + ")",
-                    source);
+    if (!is_supported_version(root)) {
+        const auto version = root.find("lockfileVersion");
+        const auto got = version == root.end() ? std::string{"none"} : version->dump();
+        return fail("Only lockfileVersion 2/3 are supported (got " + got + ")", source);
     }
     auto packages = root.find("packages");
     if (packages == root.end() || !packages->is_object()) {
