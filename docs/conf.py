@@ -84,6 +84,8 @@ templates_path = ["_templates"]
 html_theme = "furo"
 html_title = "Euxis Documentation"
 html_static_path = ["_static"]
+# The euxis favicon from cloudcdn.pro (clients/euxis/v1/favicon.ico).
+html_favicon = "_static/favicon.ico"
 # _templates/page.html renders the linked "© <year> Sebastien Rousseau"
 # footer line; furo escapes `copyright`, so its own line is turned off.
 html_show_copyright = False

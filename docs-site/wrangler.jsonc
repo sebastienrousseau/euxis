@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Serves the Sphinx manual (docs/_build/html) at docs.euxis.co from
+// Cloudflare Workers static assets. Sphinx links every page by file
+// name (page.html, dir/index.html), so html_handling is none and every
+// URL is served as written; docs-site/worker.js serves a directory URL
+// from its index.html and gives /404.html a 404 status. The top level
+// deploys a preview to workers.dev only; the production environment
+// takes over docs.euxis.co.
+{
+  "name": "euxis-docs-preview",
+  "compatibility_date": "2026-11-30",
+  "main": "worker.js",
+  "assets": {
+    "directory": "../docs/_build/html",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/*/", "/404.html"],
+    "html_handling": "none",
+    "not_found_handling": "404-page"
+  },
+  "send_metrics": false,
+  "workers_dev": true,
+  "preview_urls": false,
+  "env": {
+    "production": {
+      "name": "euxis-docs",
+      "workers_dev": false,
+      "routes": [{ "pattern": "docs.euxis.co/*", "zone_name": "euxis.co" }]
+    }
+  }
+}
