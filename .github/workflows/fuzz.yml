@@ -37,17 +37,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Clang 18 (libFuzzer) and the build dependencies
+      # Clang 20: libstdc++'s <expected> needs __cpp_concepts >= 202002,
+      # which Clang reports from 19 on; Clang 18 has no std::expected.
+      - name: Install Clang 20 (libFuzzer) and the build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-18 libclang-rt-18-dev g++-14 \
+          sudo apt-get install -y clang-20 libclang-rt-20-dev g++-14 \
             libsodium-dev nlohmann-json3-dev libspdlog-dev libfmt-dev \
             libgtest-dev libsqlite3-dev pkg-config ninja-build
 
       - name: Configure
         env:
-          CC: clang-18
-          CXX: clang++-18
+          CC: clang-20
+          CXX: clang++-20
         run: |
           cmake -B build/fuzz -S . -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DEUXIS_BUILD_FUZZERS=ON -DEUXIS_BUILD_DOCS=OFF \
