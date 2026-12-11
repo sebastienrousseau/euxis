@@ -352,6 +352,17 @@ endif()
 enable_testing()
 
 # Build order (libs -> apps)
+# libFuzzer harnesses (fuzz/): Clang only. Every euxis library gets
+# coverage instrumentation, so this is a separate build directory, never
+# a release build.
+option(EUXIS_BUILD_FUZZERS "Build the libFuzzer harnesses under fuzz/ (Clang)" OFF)
+if(EUXIS_BUILD_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "EUXIS_BUILD_FUZZERS needs Clang (libFuzzer)")
+    endif()
+    add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
+
 add_subdirectory(libs/crypto)
 add_subdirectory(libs/bridge)
 add_subdirectory(libs/memory)
@@ -384,6 +395,9 @@ add_subdirectory(apps/cli)
 add_subdirectory(apps/publisher)
 add_subdirectory(libs/bench)
 add_subdirectory(apps/etx)
+if(EUXIS_BUILD_FUZZERS)
+    add_subdirectory(fuzz)
+endif()
 
 # Optional: SDK examples (opt-in to avoid slowing default builds)
 option(EUXIS_BUILD_EXAMPLES "Build C++ SDK examples under docs/examples/cpp/" OFF)

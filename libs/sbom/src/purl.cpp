@@ -5,6 +5,7 @@
 #include <cctype>
 #include <map>
 #include <sstream>
+#include <utility>
 
 namespace euxis::sbom {
 
@@ -38,6 +39,33 @@ auto ascii_lower(std::string s) -> std::string {
     std::transform(s.begin(), s.end(), s.begin(),
         [](unsigned char c) { return std::tolower(c); });
     return s;
+}
+
+using Qualifiers = std::unordered_map<std::string, std::string>;
+
+// Adds one "key=value" pair. The spec treats a qualifier with an empty
+// key or value as absent, and Purl::to_string() drops it: parse drops it
+// too, so a purl round-trips.
+void add_qualifier(const std::string& kv, Qualifiers& out) {
+    const auto eq = kv.find('=');
+    if (eq == std::string::npos || eq == 0)
+        return;
+    auto value = percent_decode_segment(kv.substr(eq + 1));
+    if (value.empty())
+        return;
+    out[ascii_lower(kv.substr(0, eq))] = std::move(value);
+}
+
+// Parses "k1=v1&k2=v2" into `out`.
+void parse_qualifiers(const std::string& text, Qualifiers& out) {
+    std::size_t start = 0;
+    while (start < text.size()) {
+        auto amp = text.find('&', start);
+        if (amp == std::string::npos)
+            amp = text.size();
+        add_qualifier(text.substr(start, amp - start), out);
+        start = amp + 1;
+    }
 }
 
 } // namespace
@@ -248,22 +276,7 @@ auto parse_purl(const std::string& s) -> std::expected<Purl, PurlError> {
         p.name = percent_decode_segment(rest.substr(last_slash + 1));
     }
 
-    // Parse qualifiers
-    if (!qualifiers_str.empty()) {
-        std::size_t start = 0;
-        while (start < qualifiers_str.size()) {
-            auto amp = qualifiers_str.find('&', start);
-            std::string kv = qualifiers_str.substr(
-                start, amp == std::string::npos ? std::string::npos : amp - start);
-            auto eq = kv.find('=');
-            if (eq != std::string::npos) {
-                p.qualifiers[ascii_lower(kv.substr(0, eq))] =
-                    percent_decode_segment(kv.substr(eq + 1));
-            }
-            if (amp == std::string::npos) break;
-            start = amp + 1;
-        }
-    }
+    parse_qualifiers(qualifiers_str, p.qualifiers);
 
     if (!subpath.empty()) p.subpath = percent_decode_segment(subpath);
 

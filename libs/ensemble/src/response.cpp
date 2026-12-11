@@ -108,7 +108,7 @@ auto parse_response(std::string_view body, std::string provider_id)
     nlohmann::json parsed;
     try {
         parsed = nlohmann::json::parse(json_str);
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::json::exception& e) {
         return std::unexpected(ParseError{
             .message = std::string{"JSON parse: "} + e.what(),
         });

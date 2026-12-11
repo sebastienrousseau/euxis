@@ -378,7 +378,7 @@ auto load_bundle(const std::filesystem::path& path)
     nlohmann::json j;
     try {
         j = nlohmann::json::parse(*raw);
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::json::exception& e) {
         return std::unexpected(std::string{"bundle JSON parse: "} + e.what());
     }
     auto bundle = euxis::attest::bundle_from_json(j);

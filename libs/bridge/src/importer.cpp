@@ -107,7 +107,7 @@ auto ClawHubImporter::parse_openclaw_json(const std::filesystem::path& path)
     }
     try {
         return nlohmann::json::parse(file);
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::json::exception& e) {
         return std::unexpected(std::string("JSON parse error: ") + e.what());
     }
 }

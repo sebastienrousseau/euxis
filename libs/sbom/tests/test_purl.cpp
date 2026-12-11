@@ -135,5 +135,19 @@ TEST(PurlParse, RejectsMissingName) {
     EXPECT_FALSE(parse_purl("pkg:npm/").has_value());
 }
 
+// The spec treats a qualifier with an empty key or value as absent and
+// to_string() drops it, so parse() must too, or a purl does not round-trip
+// (found by fuzz/fuzz_purl).
+TEST(PurlParse, EmptyQualifierIsAbsent) {
+    auto p = parse_purl("pkg:pypi/requests@2.31.0?os=linux&arch=&=x#src/lib");
+    ASSERT_TRUE(p.has_value());
+    EXPECT_EQ(p->qualifiers.size(), 1U);
+    EXPECT_EQ(p->qualifiers.at("os"), "linux");
+    auto again = parse_purl(p->to_string());
+    ASSERT_TRUE(again.has_value());
+    EXPECT_EQ(again->qualifiers, p->qualifiers);
+    EXPECT_EQ(again->subpath, p->subpath);
+}
+
 } // namespace
 } // namespace euxis::sbom
