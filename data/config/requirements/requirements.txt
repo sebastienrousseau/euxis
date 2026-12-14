@@ -22,7 +22,7 @@ textual==8.2.8
 tiktoken==0.14.0
 
 # Security
-cryptography==50.0.2
+cryptography==51.0.1
 PyJWT==2.15.1
 
 # Transitive floors: no version with a published advisory may resolve.
