@@ -2,13 +2,13 @@
 # All versions pinned for reproducibility
 
 # Core
-fastapi==0.165.0
-uvicorn==0.54.0
-httpx==0.28.1
+fastapi==0.165.2
+uvicorn==0.55.0
+httpx==0.29.0
 pydantic==2.14.4
 
 # Database
-sqlalchemy==2.1.9
+sqlalchemy==2.1.10
 
 # CLI
 rich==15.0.0
@@ -22,7 +22,7 @@ textual==8.2.8
 tiktoken==0.14.0
 
 # Security
-cryptography==50.0.2
+cryptography==51.0.1
 PyJWT==2.15.1
 
 # Transitive floors: no version with a published advisory may resolve.
@@ -31,7 +31,7 @@ PyJWT==2.15.1
 requests>=2.34.2
 anyio>=4.16.0
 certifi>=2026.11.20
-idna>=3.20
+idna>=3.21
 
 # Utilities
 python-dotenv==1.2.4
