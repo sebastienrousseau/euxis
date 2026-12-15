@@ -73,7 +73,8 @@ auto parse_pipfile_lock(const std::string& contents,
     nlohmann::json root;
     try {
         root = nlohmann::json::parse(contents);
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::json::exception&
+                 e) {  // parse_error, and out_of_range for a number that overflows
         return std::unexpected(ParseError{
             .message = std::string{"JSON parse: "} + e.what(),
             .file = source,

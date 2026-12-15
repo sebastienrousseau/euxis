@@ -20,7 +20,7 @@ auto ConfigLoader::load(const std::string& relative_path) const
         std::ifstream f(path);
         if (!f.is_open()) return std::nullopt;
         return nlohmann::json::parse(f);
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::json::exception& e) {
         spdlog::warn("Failed to parse {}: {}", path.string(), e.what());
         return std::nullopt;
     }

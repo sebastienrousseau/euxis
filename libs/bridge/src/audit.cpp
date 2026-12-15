@@ -112,7 +112,7 @@ auto AuditLogger::verify_chain(const std::filesystem::path& log_path) -> bool {
             }
 
             expected_prev_hash = compute_hash(line);
-        } catch (const nlohmann::json::parse_error&) {
+        } catch (const nlohmann::json::exception&) {
             return false;  // Corrupted entry
         }
     }

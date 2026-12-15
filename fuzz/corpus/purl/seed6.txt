@@ -1,0 +1,1 @@
+pkg:deb/debian/curl@7.88.1-10%2Bdeb12u5?distro=debian-12

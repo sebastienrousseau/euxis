@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **The manual lives at <https://docs.euxis.co/>**: it was served from GitHub Pages under `sebastienrousseau.com/euxis/`, a personal domain, while `euxis --help` metadata (`cli-schema.json`) and the man page already named `docs.euxis.co`. Cloudflare Workers now serves the manual on `docs.euxis.co` (`docs-site/wrangler.jsonc`, deployed by the Docs workflow on a release tag, with a noindex 404 page served with status 404 and the euxis favicon), and the README badge, `docs/README.md` and the Docs workflow point there; `sebastienrousseau.github.io/euxis/` and `sebastienrousseau.com/euxis/` redirect to it, page for page
 
+### Fixed
+- **A malformed lockfile no longer crashes a scan**: `parse_npm_lock` and `parse_pipfile_lock` caught only `json::parse_error`, so a number too large for a double (`out_of_range`) escaped and terminated euxis, and in package-lock.json so did a member of an unexpected type, such as an object for `lockfileVersion` (`type_error`). Both are now a `ParseError`. A `lockfileVersion` that is not an integer is now unsupported: it was converted to `int`, and a float beyond `int`'s range (such as `3.5e125`) was undefined behaviour. The same `parse_error`-only catch is widened to `json::exception` in the ten other places that parse JSON from files, model responses and the gateway's `/mcp` route. Found by the new fuzzers.
+- **purl qualifiers with an empty key or value are dropped when parsing**, as the purl spec and `Purl::to_string()` already did, so a parsed purl round-trips.
+- **Search no longer trips the edge rate limit**: the manual's search fetched every matching page to show a snippet, over 100 requests for a common word, which the `euxis.co` rate-limiting rule (100 requests per 10 s per IP) answered with a 10-second block on the whole site. `html_show_search_summary = False` lists the results without those fetches.
+
+### Added
+- **Fuzzing**: libFuzzer harnesses (`fuzz/`, `-DEUXIS_BUILD_FUZZERS=ON`, Clang) for the parsers that read untrusted input: Cargo.lock, go.sum, package-lock.json and Pipfile.lock (`libs/sca`), and purls (`libs/sbom`, with a round-trip check). The Fuzz workflow runs each for 60 s on every push and pull request and 30 min weekly, under ASan and UBSan, and keeps any crashing input.
+
 ## [0.0.20] - 2026-12-02
 
 ### Security

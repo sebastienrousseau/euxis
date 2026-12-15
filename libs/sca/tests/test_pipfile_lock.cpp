@@ -84,6 +84,15 @@ TEST(PipfileLock, MalformedJsonReturnsError) {
     EXPECT_FALSE(parse_pipfile_lock("{not json").has_value());
 }
 
+// A number too large for a double makes nlohmann::json throw out_of_range,
+// not parse_error; it escaped and terminated the scan (found by
+// fuzz/fuzz_pipfile_lock).
+TEST(PipfileLock, OverflowingNumberIsAParseError) {
+    auto result = parse_pipfile_lock("1" + std::string(400, '1'));
+    ASSERT_FALSE(result.has_value());
+    EXPECT_NE(result.error().message.find("JSON parse"), std::string::npos);
+}
+
 } // namespace
 } // namespace euxis::sca
 

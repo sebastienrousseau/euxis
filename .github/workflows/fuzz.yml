@@ -1,0 +1,79 @@
+name: Fuzz
+
+# libFuzzer harnesses (fuzz/) for the parsers that read untrusted input:
+# the lockfiles and purls of the repositories euxis scans. Every push and
+# pull request fuzzes each target for 60 s; the weekly run for 30 min.
+# ASan and UBSan are on (cmake/EuxisDefaults.cmake), and UBSan halts, so
+# a crash, a leak or undefined behaviour fails the job, and the input
+# that reproduces it is uploaded.
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [cargo_lock, go_sum, npm_lock, pipfile_lock, purl]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Clang 20: libstdc++'s <expected> needs __cpp_concepts >= 202002,
+      # which Clang reports from 19 on; Clang 18 has no std::expected.
+      - name: Install Clang 20 (libFuzzer) and the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-20 libclang-rt-20-dev g++-14 \
+            libsodium-dev nlohmann-json3-dev libspdlog-dev libfmt-dev \
+            libgtest-dev libsqlite3-dev pkg-config ninja-build
+
+      - name: Configure
+        env:
+          CC: clang-20
+          CXX: clang++-20
+        run: |
+          cmake -B build/fuzz -S . -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DEUXIS_BUILD_FUZZERS=ON -DEUXIS_BUILD_DOCS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+
+      - name: Build
+        run: cmake --build build/fuzz --target "fuzz_${TARGET}" --parallel
+
+      - name: Fuzz
+        env:
+          FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '1800' || '60' }}
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          mkdir -p corpus crashes
+          cp fuzz/corpus/"${TARGET}"/* corpus/
+          build/fuzz/fuzz/fuzz_"${TARGET}" corpus \
+            -max_total_time="${FUZZ_SECONDS}" -timeout=10 -rss_limit_mb=2048 \
+            -artifact_prefix=crashes/
+
+      - name: Keep the crashing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crash-${{ matrix.target }}
+          path: crashes/
+          if-no-files-found: ignore
+          retention-days: 30
