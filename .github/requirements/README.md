@@ -19,4 +19,5 @@ uv pip compile --universal --python-version 3.12 --generate-hashes \
   .github/requirements/lizard.in -o .github/requirements/lizard.txt
 ```
 
-The workflows run Python 3.12; compile for the version they use.
+The workflows run Python 3.12, and 3.13 for the documentation, which
+Sphinx 9.2 needs; compile for the version they use.
